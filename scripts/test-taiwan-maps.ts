@@ -48,7 +48,7 @@ test("west route retains 4/2/1 nights and all requested Taipei experiences", () 
       "101",
       "国父纪念馆",
       "象山",
-      "独立汤屋",
+      "南丰天玥泉",
       "市场",
       "小潘",
       "龙虎塔",
@@ -59,7 +59,7 @@ test("west route retains 4/2/1 nights and all requested Taipei experiences", () 
   }
 });
 
-test("Presidential Office is always on a weekday; Thermal Valley never on Monday", () => {
+test("Presidential Office is always on a weekday", () => {
   for (const plan of taiwanPlans) {
     const office = plan.days.find((d) =>
       d.stops.some((s) => s.mapQuery.includes("總統府")),
@@ -69,9 +69,6 @@ test("Presidential Office is always on a weekday; Thermal Valley never on Monday
       weekday(office.date) >= 1 && weekday(office.date) <= 5,
       `${plan.id}: ${office.date}`,
     );
-    for (const d of plan.days)
-      if (d.stops.some((s) => s.name === "地热谷"))
-        assert.notEqual(weekday(d.date), 1);
   }
 });
 
@@ -237,29 +234,33 @@ test("arrival only settles in and browses Ningxia, without Dihua/temple detours"
     assert.ok(!d.stops.some((s) => /迪化|城隍|码头/.test(s.name)));
   }
 });
-test("north outing uses a budget afternoon bath before Tamsui, without Longshan", () => {
+test("north outing finishes at Tianyue after Tamsui, with Beitou reserved for the bath", () => {
   for (const p of west) {
     const museum = p.days.find((d) =>
       d.stops.some((s) => s.name.includes("故宫")),
     )!;
     assert.notEqual(weekday(museum.date), 1);
     const north = p.days.find((d) =>
-      d.stops.some((s) => s.name.includes("瀧乃汤")),
+      d.stops.some((s) => s.name.includes("南丰天玥泉")),
     )!;
     assert.equal(north.id, p.departure === "10" ? 3 : 4);
-    assert.doesNotMatch(text(north), /龙山|龙门|龍山|丽禧|麗禧|幽雅路/);
-    const bath = north.stops.findIndex((s) => s.name.includes("瀧乃汤"));
+    assert.doesNotMatch(text(north), /龙山|龙门|龍山|瀧乃|北投公园|北投公園|地热谷|地熱谷|硫磺谷|夜逛/);
+    const bath = north.stops.at(-1)!;
     const tamsui = north.stops.findIndex((s) => s.name.includes("文化阿给"));
-    assert.ok(bath >= 0 && bath < tamsui);
-    assert.match(north.stops[bath].detail, /400.*两人.*60分钟/);
-    assert.match(north.stops[bath].period, /午后/);
+    assert.ok(tamsui >= 0 && tamsui < north.stops.length - 1);
+    assert.match(bath.mapQuery, /南豐天玥泉.*中山路3號/);
+    assert.match(bath.detail, /Klook.*候位/);
+    assert.match(bath.period, /最后一站/);
     assert.match(
       north.stops.find((s) => s.name.includes("双连"))!.mapQuery,
       /民生西路45巷/,
     );
     assert.match(north.stops[tamsui].mapQuery, /中正路138號/);
-    assert.ok(north.legs.some((l) => /新北投.*淡水站/.test(l.label)));
-    assert.ok(north.stops.some((s) => /夜逛/.test(s.name)));
+    assert.ok(north.legs.some((l) => /淡水站 → 新北投/.test(l.label)));
+    const bathWalk = north.legs.find((l) => /新北投站 → 南丰天玥泉/.test(l.label))!;
+    const directions = new URL(bathWalk.url).searchParams;
+    assert.equal(directions.get("destination"), bath.mapQuery);
+    assert.equal(directions.get("travelmode"), "walking");
     const d2 = p.days[1];
     const idx = (n: string) => d2.stops.findIndex((s) => s.name.includes(n));
     assert.ok(idx("101登顶") < idx("虎林"));

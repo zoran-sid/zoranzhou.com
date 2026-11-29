@@ -71,9 +71,7 @@ const place = {
   tower: "台北101觀景台 臺北市信義路五段7號",
   hill: "象山步道 靈雲宮登山口 臺北市信義區信義路五段150巷",
   beitou: "捷運新北投站 臺北市",
-  bath: "瀧乃湯 臺北市北投區光明路244號",
-  valley: "北投地熱谷 臺北市",
-  sulfur: "硫磺谷遊憩區 臺北市北投區",
+  bath: "北投南豐天玥泉溫泉會館 臺北市北投區中山路3號",
   banqiao: "板橋車站 新北市",
   bakery: "小潘蛋糕坊 中正店 新北市板橋區中正路135巷11之1號",
   hsrBanqiao: "高鐵板橋站",
@@ -149,9 +147,13 @@ const sources = {
   palace: "https://www.npm.gov.tw/",
   memorial: "https://www.travel.taipei/zh-tw/attraction/details/24",
   hill: "https://www.gov.taipei/News_Content.aspx?n=D0042A87C2F0270A&s=8826D23D548E4171",
-  bath: "https://www.longnice.com.tw/modules/cadch/room",
-  valley:
-    "https://www.water.gov.taipei/News_Content.aspx?n=20FD034365D9809C&s=CA22DFCC722E6905&sms=87415A8B9CE81B16",
+  bath: "https://www.nf-hotels.com.tw/beitou-hot-spring-resort/%E7%A6%AA%E5%BC%8F%E6%B9%AF%E5%B1%8B/",
+  bathPublic:
+    "https://www.nf-hotels.com.tw/beitou-hot-spring-resort/%E5%A4%A7%E7%9C%BE%E6%B9%AF/",
+  bathNews:
+    "https://www.nf-hotels.com.tw/latest-news/%E5%A4%A9%E7%8E%A5%E6%B3%89%E6%9C%80%E6%96%B0%E6%B6%88%E6%81%AF/",
+  bathVoucher:
+    "https://www.klook.com/zh-TW/activity/48602-beitou-hot-spring-resort-experience-taipei/",
   bakery: "https://www.facebook.com/ThePansCake/",
   festival:
     "https://maygoddejia.com.tw/tainan-yancheng-tianhou-temple-jiao-2026-route/",
@@ -178,8 +180,6 @@ const sources = {
     "https://www.kkday.com/zh-hk/product/100299-foreigners-only-taiwan-high-speed-rail-ticket-taiwan",
   airportRail:
     "https://www.tymetro.com.tw/tymetro-new/tw/_pages/travel-guide/road.php",
-  bathCalendar:
-    "https://www.longnice.com.tw/modules/news/article.php?storyid=75",
   baliFerry:
     "https://www.traffic.ntpc.gov.tw/userfiles/1130901/files/%281150518%E6%9B%B4%E6%96%B0%E5%B1%80%E7%B6%B2%29%E8%97%8D%E8%89%B2%E5%85%AC%E8%B7%AF%E5%9F%BA%E6%9C%AC%E8%B3%87%E8%A8%8A.pdf",
   flagFerry:
@@ -1348,18 +1348,13 @@ const officeStop = () => ({
 const bathStop = () =>
   stop(
     "bath",
-    "北投瀧乃汤 · 平价双人独立汤屋",
-    "午后／当日预约",
-    "泡汤后再去淡水",
-    "沿用平价青磺泉汤屋：官网现列NT$400／两人、60分钟，毛巾等备品另计或自备。独立汤屋12:00—18:00，最晚17:00入场，周三休；当天06:30起电话或到场预约，价格与临时营运看店家公告。",
-    "从市区搭红线到北投，转新北投支线，再沿光明路步行到244号。约好午后时段先泡汤，结束后回新北投、北投站接红线往淡水，不在南下当天另跑一趟。",
+    "北投南丰天玥泉 · 泡汤收尾",
+    "傍晚至晚上 · 最后一站",
+    "白磺泉",
+    "到柜台出示 Klook 电子券，依现场顺序候位。先核对券种、效期和适用日，再按该票种的最后收客时间安排抵达。泡完直接回住处。",
+    "从淡水站搭红线到北投站，转新北投支线。新北投站 1 号出口出站，过路口走到中山路 3 号，约 3 分钟。",
   );
 const northLinks = () => [
-  nav("西门 → 新北投（有总统府的日期）", "ximen", "beitou"),
-  nav("霞海城隍庙 → 新北投（直接北上）", "xiahai", "beitou"),
-  nav("新北投站 → 瀧乃汤", "beitou", "bath", "walking"),
-  nav("瀧乃汤 → 新北投站", "bath", "beitou", "walking"),
-  nav("新北投 → 淡水站", "beitou", "tamsui"),
   nav("淡水站 → 老街文化阿给", "tamsui", "agei", "walking"),
   nav("文化阿给 → 淡水渡船码头", "agei", "tamsuiPier", "walking"),
   nav("淡水 → 八里码头查渡轮", "tamsuiPier", "baliPier"),
@@ -1367,20 +1362,20 @@ const northLinks = () => [
   nav("八里老街 → 码头返程", "bali", "baliPier", "walking"),
   nav("八里 → 淡水返程渡轮", "baliPier", "tamsuiPier"),
   nav("淡水码头 → 淡水站", "tamsuiPier", "tamsui", "walking"),
-  nav("淡水站 → 西门夜逛", "tamsui", "ximen"),
-  nav("淡水站 → 中山夜间街区", "tamsui", "zhongshan"),
-  link("瀧乃汤价格、时段与预约", sources.bath),
+  nav("淡水站 → 新北投站（北投站换乘）", "tamsui", "beitou"),
+  nav("新北投站 → 南丰天玥泉", "beitou", "bath", "walking"),
+  nav("南丰天玥泉 → 民权西路站（泡完返程）", "bath", "minquan"),
   link("淡水八里渡轮与末班公告", "https://www.shuf168.com.tw/"),
 ];
 function cityAndNorth(id: number, start: number, office: boolean) {
   return day(
     id,
     start,
-    "台北老城 → 北投／淡水",
-    `D${id} 老城 → 平价汤屋 → 淡水、八里`,
+    "台北老城 → 淡水 → 北投",
+    `D${id} 双连、迪化街 → 淡水 → 北投泡汤`,
     office
-      ? "今天周一，早餐与霞海短走后保留总统府上午入内，西门就近午餐。午后先泡瀧乃汤，再去淡水老街、码头与八里，把夜晚留给河岸；想继续就回中山续场。"
-      : "双连早市和霞海短走后直接北上，午后先泡瀧乃汤，再去淡水老街、码头与八里。西门移到晚上回城时再逛，上午不再绕路。",
+      ? "上午逛双连、霞海和总统府，在西门午餐后去淡水。八里看船班，最后到南丰天玥泉泡汤。"
+      : "双连吃早餐，沿迪化街南段走到霞海城隍庙。午后去淡水吃阿给、逛河岸，船班合适再去八里。晚饭后到南丰天玥泉泡汤，泡完回住处。",
     [
       stop(
         "shuanglian",
@@ -1395,7 +1390,7 @@ function cityAndNorth(id: number, start: number, office: boolean) {
         "霞海城隍庙与迪化街南段",
         "上午",
         "庙口短走",
-        "先看庙口，南北货店按开门情况顺走。今天给泡汤和河口留出午后，迪化街不逐店停留。",
+        "看看庙口，开门的南北货铺顺路逛几家。上午在这一带走完就往淡水。",
         "从双连沿民生西路向西，再到迪化街一段61号；若当天还参观总统府，就短停后搭车去三号门。",
       ),
       ...(office
@@ -1406,48 +1401,37 @@ function cityAndNorth(id: number, start: number, office: boolean) {
               "西门午餐与红楼外观",
               "午间",
               "顺路吃饭",
-              "总统府出来后在附近吃午饭、短看红楼，随后北上。周一展馆按休馆安排看外观，夜逛可留回城后。",
-              "从三号门沿宝庆路走往西门，午餐后搭捷运接红线北上，认当日汤屋预约时间。",
+              "总统府出来后在附近吃午饭，顺路看红楼外观。",
+              "从三号门沿宝庆路走往西门，午餐后搭捷运接红线去淡水。",
             ),
           ]
         : []),
-      bathStop(),
       stop(
         "agei",
         "淡水老街 · 文化阿给",
         "午后",
-        "泡汤后的老街",
-        "按老街文化阿给、中正路138号导航。它是周杰伦学生时期常吃的店系，点阿给、鱼丸汤和包子；泡汤后再出发，店家营业与售完情况先确认。",
-        "从新北投经北投转红线到淡水站，再沿中正路到138号。先在老街吃点东西，再顺河岸往渡船码头。",
+        "老街小吃",
+        "到淡水先吃阿给和鱼丸汤，店家营业与售完情况按当天为准。",
+        "到淡水站后沿中正路走到 138 号，认老街文化阿给。吃完再往渡船码头。",
       ),
       stop(
         "tamsuiPier",
         "淡水码头与河岸",
-        "傍晚至晚上",
-        "河口与夜景",
-        "想看暮色就沿河岸坐一会儿，晚饭留在老街或码头附近。渡轮是否运行、末班和当晚摊店营业先看现场，留出八里来回余量。",
-        "从阿给店步行去淡水渡船码头，按当天船班去八里；回淡水后也可以再走一段河岸夜景。",
+        "午后至傍晚",
+        "河口散步",
+        "沿河岸走走，早一点在老街或码头附近吃晚饭。想去八里，先看回程船班和泡汤候位余量。",
+        "从阿给店步行去淡水渡船码头。准备去泡汤时，沿河岸步行回淡水站。",
       ),
       stop(
         "bali",
         "八里渡船头老街",
-        "傍晚／按船班",
+        "午后可选 · 按船班",
         "渡船与小吃",
-        "搭船到对岸逛渡船头近处老街，吃想吃的小吃。来回含候船与散步粗留1—1.5小时，周末拥挤时加余量；风浪停航则留淡水河岸。",
-        "淡水码头搭到八里渡船头，出站走近处老街，再回原码头搭船返淡水。先查末班，临近末班就把八里留到下次。",
+        "搭船去对岸逛渡船头老街。来回含等船和散步，预留 1–1.5 小时。遇到排队、风浪停航或回程船太晚，就在淡水多走一段。",
+        "在淡水渡船码头问清回程船班，同一个码头往返。回到淡水后步行至捷运站，接红线去北投。",
         true,
       ),
-      stop(
-        office ? "zhongshan" : "ximen",
-        office ? "中山夜逛／小酌" : "西门町夜逛／宵夜",
-        "回城后可选",
-        "夜间续场",
-        "回市区还有兴致，就找营业中的店坐坐、吃宵夜或小酌。温泉已经在午后完成，晚上可以按两人的兴致继续。",
-        office
-          ? "由淡水搭红线到中山，在街区挑一家仍营业的店；晚于末班时改搭计程车。"
-          : "由淡水搭红线南下再转至西门，逛红楼周边和商圈；夜间商店与餐饮各自营业，晚归交通按当日末班或计程车安排。",
-        true,
-      ),
+      bathStop(),
     ],
     [
       nav("台北车站 → 双连露天早市", "taipei", "shuanglian"),
@@ -1456,23 +1440,30 @@ function cityAndNorth(id: number, start: number, office: boolean) {
         ? [
             nav("霞海城隍庙 → 总统府三号门", "xiahai", "office"),
             nav("三号门 → 西门午餐", "office", "ximen", "walking"),
+            nav("西门 → 淡水站", "ximen", "tamsui"),
             link("总统府工作日上午开放", sources.president),
           ]
-        : []),
+        : [nav("霞海城隍庙 → 淡水站", "xiahai", "tamsui")]),
       ...northLinks(),
     ],
     `台北 · 第${id}晚`,
     [
       section(
-        "平价汤屋与河口怎么衔接",
+        "淡水回程与天玥泉兑券",
         [
-          "双人独立汤屋 NT$400／两位成人，使用 60 分钟。营业日 12:00—18:00，17:00 最后入场，周三常休。营业当天 06:30 起电话 02-2891-2236 或现场预约，迟到超过 10 分钟会取消。先确认名额再安排去北投的时间。",
-          "含候车、步行与换乘，市区到瀧乃汤先粗留60—75分钟，汤屋到淡水老街约45—60分钟，泡汤按60分钟。八里来回另留1—1.5小时，想完整看两岸就少逛一点上午的店。交通时间是规划余量，实际按当天导航。",
-          "自带饮水、毛巾与洗浴用品。青磺泉偏酸，先冲洗身体、调妥水温，分段短泡，每次以 10—15 分钟为原则，觉得不适就起身休息。酒后不入浴，避免空腹或刚吃饱就泡，有伤口或皮肤敏感时按馆方规定安排。淡水到八里的船班受潮汐和天气影响，登船前问同一家船商的回程末班。",
+          "从淡水码头到会馆，含步行、候车和转乘先留 45–60 分钟，再给现场候位留些余量。晚饭在淡水吃，饭后搭车正好缓一缓。船班或排队拖长就略过八里。",
+          "先看 Klook 凭证是大众汤还是双人禅式汤屋。大众汤男女分开、裸汤，官网营业至 22:00；双人禅式汤屋官网列 90 分钟、营业至午夜。营业时间与最后收客时间分开看，周末或旺季是否补差价按手上的券。出发前可打 02-2898-8661 问当日候位和最晚兑券时间。",
+          start === 10
+            ? "12/12 是周六，又在会馆的旺季内。用平日券的人先问清当天能否补差价入场，别把泡汤排到快关门。"
+            : "12/14 是周一，仍在会馆的旺季内。兑券条件按所持方案核对。",
+          "会馆不提供一次性备品。入池前先冲澡，记得补水，分段短泡。泡完从新北投搭支线回北投，再转红线往市区；晚归先查末班。",
         ],
         [
-          link("瀧乃汤双人独立汤屋", sources.bath),
-          link("瀧乃汤 2026 年 12 月营业公告", sources.bathCalendar),
+          link("天玥泉现场候位与会馆公告", sources.bathNews),
+          link("天玥泉双人禅式汤屋", sources.bath),
+          link("天玥泉大众汤开放时间", sources.bathPublic),
+          link("Klook 天玥泉公开票券页面", sources.bathVoucher),
+          link("新北投支线班距与末班", "https://www.metro.taipei/cp.aspx?n=ead981369a065968&s=1CC297E1D0B4C7B1"),
           link(
             "台北市卫生局 · 泡汤须知",
             "https://health.gov.taipei/News_Content.aspx?n=BB5A41BA1E6CA260&s=BD3BBFD7FC8E7BE6&sms=72544237BBE4C5F6",
@@ -1491,10 +1482,10 @@ function cityAndNorth(id: number, start: number, office: boolean) {
       ),
     ],
     culture(
-      "从汤屋接到河岸夜晚",
-      "午后在光明路泡汤，再沿红线往淡水，老街、渡船和河口连成后半天。晚上想逛街就回西门，想找店聊天就留中山，按兴致决定这晚停在哪里。",
-      "瀧乃汤 · 双人独立汤屋",
-      sources.bath,
+      "在温泉收尾",
+      "淡水留给老街和河风，北投留给一池白磺泉。从新北投站走几分钟就到会馆，泡完沿原路回站。",
+      "北投南丰天玥泉会馆",
+      sources.bathNews,
     ),
   );
 }
@@ -1826,7 +1817,7 @@ function buildPlan(start: 10 | 11, journey: "west" | "east"): TaiwanPlan {
   const westRoutes = [
     "桃园机场 → 台北车站安顿 → 宁夏夜市随便逛逛",
     "史博馆 → 101 → 虎林黄昏市场 → 竹村夜景；象山可删",
-    "双连早市 → 霞海 → 瀧乃汤 → 淡水、八里；回城夜逛可选",
+    "双连早市 → 霞海 → 淡水（八里可选） → 南丰天玥泉泡汤",
     "故宫 → 郭元益凤梨酥DIY → 饶河夜市、彩虹桥；士林夜市可替换",
     "九份／板桥采购二选一，或直接南下 → 台南安顿",
     "安平树屋、古堡、老街白糖粿 → 旧城择一 → 建醮／夜市",
@@ -1880,7 +1871,7 @@ function buildPlan(start: 10 | 11, journey: "west" | "east"): TaiwanPlan {
       : "台北4晚 · 台南2晚 · 高雄1晚",
     summary: east
       ? "顺时针半环岛候补：北回、纵谷、南回三段铁路，减少城市停留，北投与板桥采购让出。"
-      : "西线主方案：午后平价泡汤接淡水、八里，故宫手作后接夜市与河岸，晚间留给逛街和小酌。",
+      : "西线主方案：淡水散步后到天玥泉泡汤，故宫手作后的晚上留给夜市和河岸。",
     budget: { flight: 1800, hotel: east ? 11500 : 10000, food: 4000 },
   };
 }

@@ -491,7 +491,7 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
         </div>
         <p class="tw-map-caption" data-map-caption>
           Google Maps按公共交通规划这一段；在Google
-          Maps中核对出行日期、班次和换乘。课程、观景台和汤屋按实际预约时段安排。
+          Maps中核对出行日期、班次和换乘。景点的开放、预约与候位信息见当天行程。
         </p>
         <p class="tw-map-selection" data-map-selection aria-live="polite">
           {first.days[0].legs[0].label}
@@ -553,7 +553,7 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
           route.embedUrl,
           route.url,
           leg.label,
-          `Google Maps 按${route.label}规划这一段。出行日期、班次和换乘方案请在Google Maps中核对；纪念馆、象山和渡轮另看开放公告，课程与汤屋按预约时段。`,
+          `Google Maps 按${route.label}规划这一段。请核对出行日期、班次和换乘。景点的开放、预约与候位信息见当天行程。`,
         );
         selected = true;
       } else if (kind === "stop") {
