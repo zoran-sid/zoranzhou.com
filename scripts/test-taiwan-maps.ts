@@ -47,7 +47,7 @@ test("west route retains 4/2/1 nights and all requested Taipei experiences", () 
       "凤梨酥",
       "101",
       "国父纪念馆",
-      "象山",
+      "惠安公园",
       "南丰天玥泉",
       "市场",
       "小潘",
@@ -55,7 +55,14 @@ test("west route retains 4/2/1 nights and all requested Taipei experiences", () 
     ])
       assert.ok(names.includes(name), `${plan.id}: ${name}`);
     assert.ok(!plan.days[4].stops.some((s) => /汤屋/.test(s.name)));
-    assert.match(text(plan.days[4]), /高铁板桥/);
+    assert.doesNotMatch(text(plan.days[4]), /九份|高铁板桥/);
+    assert.ok(plan.days[4].legs.some((l) => l.label === "高铁台北 → 高铁台南"));
+    assert.ok(plan.days[4].legs.some((l) => /小潘 → 台北车站/.test(l.label)));
+    assert.ok(!plan.days[6].stops.some((s) => s.name.includes("龙虎塔")));
+    assert.equal(
+      plan.days[7].stops.find((s) => s.name.includes("龙虎塔"))!.priority,
+      "optional",
+    );
   }
 });
 
@@ -244,7 +251,10 @@ test("north outing finishes at Tianyue after Tamsui, with Beitou reserved for th
       d.stops.some((s) => s.name.includes("南丰天玥泉")),
     )!;
     assert.equal(north.id, p.departure === "10" ? 3 : 4);
-    assert.doesNotMatch(text(north), /龙山|龙门|龍山|瀧乃|北投公园|北投公園|地热谷|地熱谷|硫磺谷|夜逛/);
+    assert.doesNotMatch(
+      text(north),
+      /龙山|龙门|龍山|瀧乃|北投公园|北投公園|地热谷|地熱谷|硫磺谷|夜逛/,
+    );
     const bath = north.stops.at(-1)!;
     const tamsui = north.stops.findIndex((s) => s.name.includes("文化阿给"));
     assert.ok(tamsui >= 0 && tamsui < north.stops.length - 1);
@@ -257,53 +267,56 @@ test("north outing finishes at Tianyue after Tamsui, with Beitou reserved for th
     );
     assert.match(north.stops[tamsui].mapQuery, /中正路138號/);
     assert.ok(north.legs.some((l) => /淡水站 → 新北投/.test(l.label)));
-    const bathWalk = north.legs.find((l) => /新北投站 → 南丰天玥泉/.test(l.label))!;
+    const bathWalk = north.legs.find((l) =>
+      /新北投站 → 南丰天玥泉/.test(l.label),
+    )!;
     const directions = new URL(bathWalk.url).searchParams;
     assert.equal(directions.get("destination"), bath.mapQuery);
     assert.equal(directions.get("travelmode"), "walking");
     const d2 = p.days[1];
     const idx = (n: string) => d2.stops.findIndex((s) => s.name.includes(n));
     assert.ok(idx("101登顶") < idx("虎林"));
-    assert.ok(idx("虎林") < idx("象山"));
-    assert.ok(idx("象山") < idx("竹村"));
-    assert.equal(d2.stops[idx("象山")].priority, "optional");
+    assert.ok(idx("惠安公园") >= 0 && idx("虎林") < idx("惠安公园"));
+    assert.ok(idx("惠安公园") < idx("竹村"));
+    assert.equal(d2.stops[idx("惠安公园")].priority, "optional");
   }
 });
-test("museum/workshop days continue to Raohe, riverside and optional nightlife", () => {
+test("museum/workshop days continue to Chifeng and postcard options", () => {
   for (const p of taiwanPlans) {
     const d = p.days.find((d) => d.stops.some((s) => s.name.includes("故宫")))!;
     const idx = (n: string) => d.stops.findIndex((s) => s.name.includes(n));
-    assert.ok(idx("DIY") < idx("饶河街"));
-    assert.ok(idx("饶河街") < idx("彩虹桥"));
-    assert.ok(idx("中山街区夜逛") >= 0);
-    assert.ok(idx("士林夜市") >= 0);
-    assert.ok(d.legs.some((l) => /郭元益.*饶河/.test(l.label)));
-    assert.doesNotMatch(d.culture.body, /吃顿饭.*收尾/);
+    assert.ok(idx("DIY") >= 0 && idx("DIY") < idx("赤峰街"));
+    assert.equal(idx("饶河街"), -1);
+    assert.ok(d.legs.some((l) => /郭元益.*中山/.test(l.label)));
+    assert.match(text(d.sections), /明信片.*NT\$6/);
   }
 });
-test("Kaohsiung dinner is a candidate outdoor reservation, not a claimed booking", () => {
+test("Kaohsiung dinner offers public booking information without private times", () => {
   for (const p of taiwanPlans) {
     const d = p.days[6];
     const dinner = d.stops.find((s) => s.name.includes("永心浮岛"))!;
-    assert.match(dinner.detail, /尚未订位/);
+    assert.doesNotMatch(text(d), /已订位|尚未订位/);
+    assert.doesNotMatch(text(dinner), /\d{2}:\d{2}/);
     assert.match(dinner.detail, /户外港景/);
     assert.ok(d.legs.some((l) => /官方菜单与订位/.test(l.label)));
   }
 });
 
-test("Acai is explicitly scheduled once per plan and avoids uncertain Wednesday service", () => {
-  for (const p of taiwanPlans) {
-    const days = p.days.filter((d) =>
-      d.stops.some((s) => s.name.includes("阿财")),
-    );
-    assert.equal(days.length, 1);
-    assert.notEqual(weekday(days[0].date), 3);
-    assert.match(
-      days[0].stops.find((s) => s.name.includes("阿财"))!.mapQuery,
-      /古堡街5號/,
-    );
-    assert.ok(days[0].legs.some((l) => l.label.includes("阿财")));
+test("west Anping lunch prefers Wenzhang with Acai as the optional backup", () => {
+  for (const plan of west) {
+    const d6 = plan.days[5];
+    const primary = d6.stops.find((s) => s.name.includes("文章牛肉汤"))!;
+    const backup = d6.stops.find((s) => s.name.includes("阿财"))!;
+    assert.equal(primary.priority, "core");
+    assert.equal(backup.priority, "optional");
+    assert.match(backup.mapQuery, /古堡街5號/);
+    if (weekday(d6.date) === 3) assert.match(backup.detail, /先看门店公告/);
   }
-  assert.ok(west[0].days[5].stops.some((s) => s.name.includes("阿财")));
-  assert.ok(west[1].days[4].stops.some((s) => s.name.includes("阿财")));
+});
+
+test("main southbound timing references the public train from Taipei", () => {
+  assert.match(
+    text(west[0].days[4].sections),
+    /0637 次，台北站 12:21 出发、高铁台南站 14:06/,
+  );
 });
