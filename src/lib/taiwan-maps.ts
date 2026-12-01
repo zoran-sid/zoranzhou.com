@@ -48,7 +48,7 @@ export function googleRoute(url: string) {
       { walking: "步行", transit: "公共交通", driving: "驾车" }[mode] ?? mode,
   };
 }
-export function googlePlace(stop: TaiwanStop) {
+export function googlePlace(stop: Pick<TaiwanStop, "mapQuery">) {
   const query = stop.mapQuery;
   const embed = new URL(mapHost);
   embed.search = new URLSearchParams({
@@ -59,4 +59,26 @@ export function googlePlace(stop: TaiwanStop) {
   const external = new URL("https://www.google.com/maps/search/");
   external.search = new URLSearchParams({ api: "1", query }).toString();
   return { embedUrl: embed.href, url: external.href };
+}
+
+export function googleDayRoute(
+  points: string[],
+  directMode?: "transit" | "walking",
+) {
+  const stops = points.filter((point, index) => point !== points[index - 1]);
+  if (stops.length === 1) return googlePlace({ mapQuery: stops[0] }).url;
+  const origin = stops[0];
+  const destination = stops.at(-1)!;
+  const intermediate = stops.slice(1, -1);
+  const waypoints = intermediate.join("|");
+  return `https://www.google.com/maps/dir/?${new URLSearchParams({
+    api: "1",
+    origin,
+    destination,
+    ...(waypoints
+      ? { waypoints }
+      : directMode
+        ? { travelmode: directMode }
+        : {}),
+  })}`;
 }

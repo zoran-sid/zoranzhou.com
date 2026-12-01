@@ -179,10 +179,28 @@ test("west southbound transfer distinguishes HSR Tainan, Shalun, downtown statio
   }
 });
 
-test("all nineteen foods are distinct, filterable, and include required preparations", () => {
+test("all nineteen foods are distinct, appear along the west route, and include required preparations", () => {
   assert.equal(taiwanFood.length, 19);
   assert.equal(new Set(taiwanFood.map((f) => f.id)).size, 19);
-  for (const food of taiwanFood) assert.ok(food.areas.length);
+  for (const plan of west) {
+    const areas = new Set(
+      plan.days.flatMap((d) => d.stops.flatMap((s) => s.food?.areas ?? [])),
+    );
+    for (const food of taiwanFood)
+      assert.ok(
+        food.areas.some((area) => areas.has(area)),
+        food.name,
+      );
+    const museum = plan.days.find((d) =>
+      d.stops.some((s) => s.name.includes("DIY")),
+    )!;
+    const chifeng = museum.stops.find((s) => s.name.includes("赤峰街"))!;
+    assert.ok(chifeng.food?.links?.some((l) => l.label.includes("金猪食堂")));
+    const anping = plan.days[5].stops.find((s) => s.name.includes("安平老街"))!;
+    assert.match(anping.food!.label!, /白糖粿/);
+    const dinner = plan.days[6].stops.find((s) => s.name.includes("永心浮岛"))!;
+    assert.equal(dinner.food?.standalone, true);
+  }
   assert.match(
     taiwanFood.find((f) => f.id === "blood-cake")!.note,
     /加香菜与花生粉/,
@@ -319,4 +337,54 @@ test("main southbound timing references the public train from Taipei", () => {
     text(west[0].days[4].sections),
     /0637 次，台北站 12:21 出发、高铁台南站 14:06/,
   );
+});
+
+test("daily Google routes preserve waypoint order and keep transfers addressable", () => {
+  function points(url: string) {
+    const p = new URL(url).searchParams;
+    return [
+      p.get("origin"),
+      ...(p.get("waypoints")?.split("|") ?? []),
+      p.get("destination"),
+    ];
+  }
+  for (const plan of taiwanPlans) {
+    for (const d of plan.days) {
+      const url = new URL(d.previewUrl);
+      assert.equal(url.searchParams.get("api"), "1");
+      assert.ok(
+        (url.searchParams.get("waypoints")?.split("|").length ?? 0) <= 9,
+      );
+      assert.ok(url.href.length <= 2048);
+      assert.ok(
+        d.legs
+          .filter((leg) => leg.transfer)
+          .every((leg) => googleRoute(leg.url)),
+      );
+    }
+  }
+  for (const plan of west) {
+    const days = plan.days;
+    assert.match(points(days[0].previewUrl)[1]!, /A1台北車站/);
+    assert.match(
+      points(days[3].previewUrl).at(-1)!,
+      plan.departure === "10" ? /赤峰街/ : /天玥泉/,
+    );
+    assert.deepEqual(points(days[4].previewUrl).slice(0, 4), [
+      "臺北車站",
+      "高鐵台南站",
+      "沙崙車站",
+      "臺鐵臺南站",
+    ]);
+    const harbor = points(days[6].previewUrl).filter((p) =>
+      /輪渡站|海岸/.test(p ?? ""),
+    );
+    assert.deepEqual(harbor, [
+      "鼓山輪渡站 高雄市",
+      "旗津輪渡站 高雄市",
+      "旗津海岸公園 高雄市",
+      "旗津輪渡站 高雄市",
+      "鼓山輪渡站 高雄市",
+    ]);
+  }
 });

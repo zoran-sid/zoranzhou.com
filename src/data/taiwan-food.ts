@@ -133,6 +133,3 @@ export const taiwanFood = [
     note: "坐台前看师傅现炒，高丽菜、豆芽菜配主菜与白饭，留一餐给这种日常吃法。",
   },
 ];
-export const taiwanFoodAreas = [
-  ...new Set(taiwanFood.flatMap((item) => item.areas)),
-];

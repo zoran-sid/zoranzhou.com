@@ -1,3 +1,5 @@
+import { googleDayRoute } from "../lib/taiwan-maps";
+
 export interface TaiwanStop {
   name: string;
   mapQuery: string;
@@ -6,6 +8,14 @@ export interface TaiwanStop {
   period: string;
   priority: "core" | "optional";
   approach: string;
+  food?: TaiwanRouteFood;
+}
+interface TaiwanRouteFood {
+  label?: string;
+  standalone?: boolean;
+  notes?: string[];
+  links?: TaiwanSection["links"];
+  areas?: string[];
 }
 export interface TaiwanSection {
   title: string;
@@ -22,7 +32,7 @@ export interface TaiwanDay {
   note: string;
   stops: TaiwanStop[];
   previewUrl: string;
-  legs: { label: string; url: string }[];
+  legs: { label: string; url: string; transfer?: boolean }[];
   culture: {
     title: string;
     body: string;
@@ -69,6 +79,9 @@ const place = {
   tower: "台北101觀景台 臺北市信義路五段7號",
   huiAn: "惠安公園 臺北市信義區吳興街320巷65號",
   linjiang: "臨江街觀光夜市 臺北市大安區",
+  dinTai101: "鼎泰豐 101店 臺北市信義路五段7號",
+  dinTaiA4: "鼎泰豐 新光三越A4店 臺北市松高路19號",
+  shinYeh: "欣葉台菜 信義A9店 臺北市松壽路9號8樓",
   shuangcheng: "雙城街夜市 臺北市中山區",
   chifeng: "赤峰街 臺北市大同區",
   eslite: "誠品生活南西 臺北市南京西路14號",
@@ -153,6 +166,10 @@ const nav = (
   label,
   url: `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: place[from], destination: place[to], travelmode: mode })}`,
 });
+const transfer = (...args: Parameters<typeof nav>) => ({
+  ...nav(...args),
+  transfer: true,
+});
 const link = (label: string, url: string) => ({ label, url });
 const sources = {
   president: "https://www.president.gov.tw/Page/124",
@@ -202,6 +219,132 @@ const sources = {
   flagFerry:
     "https://kcs.kcg.gov.tw/Content_List.aspx?Create=1&n=2EDF685BBC9D2857",
 };
+const routeFood: Partial<Record<P, TaiwanRouteFood>> = {
+  ningxia: {
+    label: "宁夏夜市小吃",
+    notes: ["挑两三样分着吃。住民权西路附近，落地晚可以就近去双城街。"],
+    links: [nav("民权西路 → 双城街夜市", "minquan", "shuangcheng", "walking")],
+    areas: ["宁夏夜市"],
+  },
+  hulin: { label: "虎林街熟食摊", areas: ["虎林黄昏市场"] },
+  takemura: {
+    label: "信义区晚餐",
+    notes: [
+      "想吃小笼包可以去鼎泰丰，想坐下来吃台菜可去欣叶。临江街夜市适合边走边挑。",
+    ],
+    links: [
+      nav("竹村巷口 → 鼎泰丰 101 店", "takemura", "dinTai101", "walking"),
+      nav("竹村巷口 → 鼎泰丰 A4 店", "takemura", "dinTaiA4", "walking"),
+      nav("竹村巷口 → 欣叶台菜 A9 店", "takemura", "shinYeh", "walking"),
+      nav("竹村巷口 → 临江街夜市", "takemura", "linjiang"),
+    ],
+  },
+  shuanglian: { label: "双连早市早餐", areas: ["双连早市"] },
+  xiahai: { label: "迪化街小吃与烘焙", areas: ["大稻埕"] },
+  agei: {
+    standalone: true,
+    links: [nav("淡水站 → 文化阿给", "tamsui", "agei", "walking")],
+  },
+  diy: { label: "凤梨酥伴手礼", areas: ["士林手作"] },
+  chifeng: {
+    label: "中山晚餐与汉饼",
+    notes: [
+      "金猪食堂先查当天候位或订位方式。买传统汉饼可到长安东路二段的台北犁记，有余量再去。",
+    ],
+    links: [
+      nav("中山站 → 金猪食堂", "zhongshan", "goldPig", "walking"),
+      nav("中山站 → 台北犁记", "zhongshan", "leechi"),
+      link("台北犁记门市", "https://taipeileechi.com.tw/"),
+    ],
+    areas: ["捷运沿线"],
+  },
+  raohe: { label: "饶河夜市小吃", areas: ["饶河夜市"] },
+  bakery: {
+    standalone: true,
+    links: [
+      nav("板桥站 → 小潘中正店", "banqiao", "bakery", "walking"),
+      link("小潘中正店公告", sources.bakery),
+    ],
+    areas: ["板桥"],
+  },
+  tcrc: {
+    standalone: true,
+    links: [
+      nav("赤崁楼周边 → Bar TCRC", "oldtown", "tcrc", "walking"),
+      link("Bar TCRC 订位", sources.tcrc),
+    ],
+  },
+  danDan: {
+    standalone: true,
+    links: [nav("中西区 → 丹丹汉堡成功店", "oldtown", "danDan")],
+  },
+  anping: {
+    label: "白糖粿与蜜饯",
+    notes: ["沿延平街找现炸白糖粿，想买蜜饯就顺路逛林永泰兴。"],
+    links: [nav("延平街 → 林永泰兴蜜饯行", "anping", "preserves", "walking")],
+  },
+  wenZhang: {
+    standalone: true,
+    links: [nav("安平老街 → 文章牛肉汤", "anping", "wenZhang", "walking")],
+  },
+  acai: {
+    standalone: true,
+    links: [nav("安平古堡 → 阿财牛肉汤", "fort", "acai", "walking")],
+  },
+  oldtown: {
+    label: "赤崁楼附近的茶饮与咖啡",
+    notes: ["林义丰买冬瓜茶。想坐一会儿，可以去霜花亭。"],
+    links: [
+      nav("赤崁楼 → 林义丰冬瓜茶", "oldtown", "winterMelon", "walking"),
+      nav("赤崁楼 → 霜花亭", "oldtown", "ljus", "walking"),
+    ],
+  },
+  confucius: {
+    label: "府中街茶饮、点心与文创",
+    notes: [
+      "孔庙有「至圣点心面」。喝杯友爱青草茶，或去林百货看文创、写明信片。",
+    ],
+    links: [
+      nav("孔庙 → 友爱青草茶", "confucius", "herbalTea", "walking"),
+      nav("孔庙 → 林百货", "confucius", "hayashi", "walking"),
+      link(
+        "孔庙 · 至圣点心面",
+        "https://www.tn-confucius.org.tw/page.asp?mainid=DD30162E-A1FA-4376-B953-DEE28A090F76",
+      ),
+    ],
+  },
+  dadong: {
+    label: "大东／大东东夜市晚餐",
+    notes: ["先选一份主食，再挑炸物或甜品。两片摊区相邻，走一片就够。"],
+    links: [nav("大东 → 大东东", "dadong", "dadongdong", "walking")],
+  },
+  wusheng: {
+    label: "武圣夜市晚餐",
+    notes: ["先选一份主食，再挑炸物或甜品。临时营业情况看当天公告。"],
+    links: [nav("中西区 → 武圣夜市", "oldtown", "wusheng")],
+  },
+  guohua: {
+    standalone: true,
+    notes: ["碗粿、润饼或牛肉汤，选开着的摊店就好。"],
+    links: [nav("中西区 → 永乐市场", "oldtown", "guohua", "walking")],
+  },
+  pier2: {
+    label: "哈玛星附近的丹丹汉堡",
+    notes: ["想吃南部汉堡就去西子湾店，出发前看当天公休。"],
+    links: [
+      nav("哈玛星 → 丹丹汉堡西子湾店", "hamasen", "danDanHarbor", "walking"),
+    ],
+  },
+  fudopia: {
+    standalone: true,
+    notes: ["饭后还想走一站，可去美丽岛看光之穹顶，顺路买杯老江红茶牛奶。"],
+    links: [
+      nav("鼓山码头 → 永心浮岛", "gushan", "fudopia"),
+      link("永心浮岛菜单与订位", "https://linktr.ee/yonshinfudopia"),
+      nav("美丽岛站 → 老江红茶牛奶南台总店", "formosa", "laoChiang", "walking"),
+    ],
+  },
+};
 function stop(
   key: P,
   name: string,
@@ -218,6 +361,7 @@ function stop(
     kind,
     detail,
     approach,
+    food: routeFood[key],
     priority: optional ? "optional" : "core",
   };
 }
@@ -266,7 +410,7 @@ function day(
     culture: local,
     pace: weekday,
     route: stops.map((s) => s.name).join(" → "),
-    previewUrl: `https://www.google.com/maps/dir/${stops.map((s) => encodeURIComponent(s.mapQuery)).join("/")}/`,
+    previewUrl: googleDayRoute(stops.map((s) => s.mapQuery)),
   };
 }
 const dadi = () => [
@@ -313,7 +457,7 @@ const arrival = (start: number) =>
     start,
     "香港 → 台北",
     "D1 香港 → 台北",
-    "今天只处理入境、到市区和安顿。放好行李后去宁夏夜市随便逛逛、吃两三样就结束；晚到就去民权西路附近的双城街，或在住处周边吃饭。",
+    "今天先入境、到市区放行李。晚餐留给宁夏夜市或住处附近。",
     [
       stop(
         "airport",
@@ -336,15 +480,15 @@ const arrival = (start: number) =>
         "宁夏夜市随便逛逛",
         "晚餐可选",
         "抵达日散步",
-        "挑几样想吃的小吃。住民权西路附近，晚到也可以就近去双城街。迪化街和霞海城隍庙放在老城那天。",
+        "宁夏路适合抵达后短逛。迪化街和霞海城隍庙留给老城那天。",
         "从台北车站／中山站周边放好行李再步行或搭车到宁夏路，按实际住宿位置决定来回走法。",
         true,
       ),
     ],
     [
-      nav("桃园机场 → A1 机场捷运", "airport", "a1"),
-      nav("A1 → 台北车站周边步行", "a1", "taipei", "walking"),
-      nav("A1 → 民权西路站", "a1", "minquan"),
+      transfer("桃园机场 → A1 机场捷运", "airport", "a1"),
+      transfer("A1 → 台北车站周边步行", "a1", "taipei", "walking"),
+      transfer("A1 → 民权西路站", "a1", "minquan"),
       nav("台北车站 → 中山站周边", "taipei", "zhongshan", "walking"),
       nav("台北车站 → 宁夏夜市", "taipei", "ningxia", "walking"),
       nav("宁夏夜市 → 中山站", "ningxia", "zhongshan", "walking"),
@@ -357,7 +501,7 @@ const arrival = (start: number) =>
         [
           "先核对航厦和航空公司的报到截止时间，再按换城日订高铁。郭元益手作课按订单报到，景点的公共导航以车站和街区为起点。",
           "日期均为2026年。主方案12/10—12/17，备选12/11—12/18；切换日期后，总统府会移到工作日上午，台南夜市也随星期更换。一般景点只分上午、午后和傍晚。",
-          "选了顺路可选的支线，就给它留时间。每天把核心体验走完，剩下的看天气和脚力；当天导航列表也包含支线，按实际选择打开对应的一段。",
+          "选了顺路可选的支线，就给它留时间。每天把核心体验走完，剩下的看天气和脚力；当天路线按顺序串起地点。机捷、跨城铁路和渡轮的换乘单独列出。",
         ],
         [
           link("台湾高铁官方订票", sources.hsrBooking),
@@ -508,10 +652,10 @@ const museumDay = (id: number, start: number) =>
       ),
     ],
     [
-      nav("中山站 → 故宫北部院区", "zhongshan", "museum"),
-      nav("故宫 → 士林站午餐", "museum", "shilin"),
+      transfer("中山站 → 故宫北部院区", "zhongshan", "museum"),
+      transfer("故宫 → 士林站午餐", "museum", "shilin"),
       nav("士林站 → 郭元益士林馆", "shilin", "diy", "walking"),
-      nav("郭元益 → 中山站", "diy", "zhongshan"),
+      transfer("郭元益 → 中山站", "diy", "zhongshan"),
       nav("中山站 → 赤峰街", "zhongshan", "chifeng", "walking"),
       nav("赤峰街 → 诚品生活南西", "chifeng", "eslite", "walking"),
       link("故宫展览与参观", sources.palace),
@@ -532,14 +676,8 @@ const museumDay = (id: number, start: number) =>
         "在中山写张明信片",
         [
           "寄香港的航空明信片邮资为 NT$6。周日可提前备邮票，贴好后按邮筒的国际邮件标示投递；需要买邮票或核对地址，也可以留到下一个营业日去邮局。",
-          "想吃金猪食堂，先查当天候位或订位方式，排队长就留在中山吃饭。台北犁记在长安东路二段，可另外买传统汉饼；时间够再去。",
         ],
-        [
-          link("中华邮政 · 国际明信片邮资", sources.postcard),
-          nav("中山站 → 金猪食堂（可选）", "zhongshan", "goldPig", "walking"),
-          nav("中山站 → 台北犁记（可选）", "zhongshan", "leechi"),
-          link("台北犁记门市", "https://taipeileechi.com.tw/"),
-        ],
+        [link("中华邮政 · 国际明信片邮资", sources.postcard)],
         true,
       ),
     ],
@@ -689,10 +827,10 @@ const tainanDay = (start: number) =>
       ),
       stop(
         "anping",
-        "安平老街 · 剑狮与白糖粿",
+        "安平老街 · 延平街与剑狮",
         "午餐前后",
         "巷弄与午餐",
-        "沿延平街看门楣上的剑狮，遇到现炸白糖粿就尝一份，想买蜜饯可顺逛林永泰兴。巷子里有住家，轻声走过。",
+        "沿延平街看门楣上的剑狮。巷子里有住家，轻声走过。",
         "从古堡走到延平街，逛完去安平路喝牛肉汤。",
       ),
       stop(
@@ -718,7 +856,7 @@ const tainanDay = (start: number) =>
         "午后可选",
         "旧城古迹",
         "喜欢历史建筑就选这里。修复、围挡与可入内范围看现场；不要求与孔庙、美术馆全走完。",
-        "从安平搭车回赤崁楼周边。附近可买林义丰冬瓜茶，或到霜花亭坐一会儿。",
+        "从安平搭车回赤崁楼周边。",
         true,
       ),
       stop(
@@ -726,7 +864,7 @@ const tainanDay = (start: number) =>
         "台南孔子庙与府中街",
         "午后可选",
         "庭院与街道",
-        "留一段时间给庭院和府中街。可以找孔庙的「至圣点心面」，喝友爱青草茶，或去林百货挑文创、写明信片。",
+        "留一段时间给庭院和府中街的老店。",
         "从赤崁楼方向步行或搭车往南门路孔庙；出庙后接府中街，不必专程绕神农街。",
         true,
       ),
@@ -764,12 +902,12 @@ const tainanDay = (start: number) =>
       ...(start === 10
         ? [nav("中西区 → 丹丹汉堡成功店", "oldtown", "danDan")]
         : []),
-      nav("中西区 → 安平树屋", "oldtown", "tree"),
+      transfer("中西区 → 安平树屋", "oldtown", "tree"),
       nav("安平树屋 → 安平古堡", "tree", "fort", "walking"),
       nav("古堡 → 延平街老街", "fort", "anping", "walking"),
       nav("安平老街 → 文章牛肉汤", "anping", "wenZhang", "walking"),
       nav("安平古堡 → 阿财牛肉汤（备选）", "fort", "acai", "walking"),
-      nav("文章牛肉汤 → 赤崁楼", "wenZhang", "oldtown"),
+      transfer("文章牛肉汤 → 赤崁楼", "wenZhang", "oldtown"),
       nav("安平老街 → 赤崁楼", "anping", "oldtown"),
       link(
         "文章牛肉汤 · 台南旅游网",
@@ -783,7 +921,7 @@ const tainanDay = (start: number) =>
       nav("孔庙 → 府中街", "confucius", "fuzhong", "walking"),
       nav("府中街 → 原南美馆2馆", "fuzhong", "art", "walking"),
       nav("赤崁楼 → 神农街街口（路过可选）", "oldtown", "shennong", "walking"),
-      nav("中西区 → 盐埕天后宫", "oldtown", "temple"),
+      transfer("中西区 → 盐埕天后宫", "oldtown", "temple"),
       nav(
         start === 10 ? "盐埕天后宫 → 大东夜市" : "盐埕天后宫 → 武圣夜市",
         "temple",
@@ -805,15 +943,6 @@ const tainanDay = (start: number) =>
             "oldtown",
             "guohua",
             "walking",
-          ),
-          nav("延平街 → 林永泰兴蜜饯行", "anping", "preserves", "walking"),
-          nav("赤崁楼 → 林义丰冬瓜茶", "oldtown", "winterMelon", "walking"),
-          nav("赤崁楼 → 霜花亭", "oldtown", "ljus", "walking"),
-          nav("孔庙 → 友爱青草茶", "confucius", "herbalTea", "walking"),
-          nav("孔庙 → 林百货", "confucius", "hayashi", "walking"),
-          link(
-            "孔庙 · 至圣点心面",
-            "https://www.tn-confucius.org.tw/page.asp?mainid=DD30162E-A1FA-4376-B953-DEE28A090F76",
           ),
           link("双年展场馆名称、地址与票务", sources.art),
         ],
@@ -869,10 +998,10 @@ const portLegs = () => [
   nav("美丽岛 → 驳二", "formosa", "pier2"),
   nav("驳二 → 哈玛星", "pier2", "hamasen", "walking"),
   nav("哈玛星 → 鼓山轮渡站", "hamasen", "gushan", "walking"),
-  nav("鼓山 → 旗津码头查渡轮", "gushan", "cijin"),
+  transfer("鼓山 → 旗津码头查渡轮", "gushan", "cijin"),
   nav("旗津码头 → 海岸步行", "cijin", "beach", "walking"),
   nav("旗津海岸 → 码头返程", "beach", "cijin", "walking"),
-  nav("旗津 → 鼓山返程渡轮", "cijin", "gushan"),
+  transfer("旗津 → 鼓山返程渡轮", "cijin", "gushan"),
   nav("鼓山码头 → 永心浮岛", "gushan", "fudopia"),
   nav("驳二 → 永心浮岛（不渡海）", "pier2", "fudopia", "walking"),
   nav("哈玛星 → 西子湾（替换旗津）", "hamasen", "sizihwan", "walking"),
@@ -937,8 +1066,8 @@ const kaohsiungDay = (start: number) =>
     [
       nav("中西区 → 国华街早餐", "oldtown", "guohua", "walking"),
       nav("中西区 → 台铁台南站", "oldtown", "tainan"),
-      nav("台南站 → 台铁高雄站", "tainan", "kaohsiung"),
-      nav("高雄站 → 盐埕埔站", "kaohsiung", "yancheng"),
+      transfer("台南站 → 台铁高雄站", "tainan", "kaohsiung"),
+      transfer("高雄站 → 盐埕埔站", "kaohsiung", "yancheng"),
       nav("盐埕埔 → 驳二", "yancheng", "pier2", "walking"),
       ...portLegs(),
       link("台铁电子票证适用车种", sources.traCard),
@@ -950,22 +1079,9 @@ const kaohsiungDay = (start: number) =>
         "从驳二慢慢走到渡轮码头",
         [
           "驳二走到大港桥附近，刚好赶上官方公告的 15:00 旋转时段就停一会儿。想上旗津，就别为等转桥耽误渡轮。雨大时在驳二室内展馆或大港仓找地方坐。",
-          "哈玛星附近可以吃丹丹汉堡西子湾店，先查当天公休。饭后想续一站，可去美丽岛看看光之穹顶，营业时顺路喝一杯老江红茶牛奶。",
         ],
         [
           nav("驳二 → 大港桥", "pier2", "harborBridge", "walking"),
-          nav(
-            "哈玛星 → 丹丹汉堡西子湾店",
-            "hamasen",
-            "danDanHarbor",
-            "walking",
-          ),
-          nav(
-            "美丽岛站 → 老江红茶牛奶南台总店",
-            "formosa",
-            "laoChiang",
-            "walking",
-          ),
           link("旗鼓渡轮票价、班次及刷卡规则", sources.flagFerry),
           link(
             "大港桥旋转与开放",
@@ -1043,13 +1159,17 @@ const departure = (start: number, west = false) =>
         ? [
             nav("盐埕埔 → 莲池潭龙虎塔（可选）", "yancheng", "dragon"),
             nav("龙虎塔 → 盐埕埔（取箱）", "dragon", "yancheng"),
-            nav("盐埕埔 → 高雄国际机场（美丽岛转红线）", "yancheng", "khh"),
+            transfer(
+              "盐埕埔 → 高雄国际机场（美丽岛转红线）",
+              "yancheng",
+              "khh",
+            ),
             link("龙虎塔开放与交通", sources.lotus),
           ]
         : []),
-      nav("美丽岛站 → 高雄国际机场", "formosa", "khh"),
-      nav("驳二大义站 → 高雄国际机场", "pierDayi", "khh"),
-      nav("左营站 → 高雄国际机场（住宿备选）", "zuoying", "khh"),
+      transfer("美丽岛站 → 高雄国际机场", "formosa", "khh"),
+      transfer("驳二大义站 → 高雄国际机场", "pierDayi", "khh"),
+      transfer("左营站 → 高雄国际机场（住宿备选）", "zuoying", "khh"),
       link(
         "前镇之星 C3 与凯旋 R6 换乘",
         "https://www.krtc.com.tw/Service/faq_more?id=dadec737e1d14ac6931194ab8a2d755d",
@@ -1102,7 +1222,7 @@ function eastPlans(start: number): TaiwanDay[] {
     d2.stops.at(-1)!.priority = "optional";
     d2.legs = [
       ...d2.legs.slice(0, 5),
-      nav("西门 → 国父纪念馆", "ximen", "memorial"),
+      transfer("西门 → 国父纪念馆", "ximen", "memorial"),
       ...skyline(2, start).legs.slice(1, 3),
     ];
     d2.sections = [
@@ -1193,8 +1313,8 @@ function eastPlans(start: number): TaiwanDay[] {
             nav("西门 → 台北站取车", "ximen", "taipei"),
           ]
         : []),
-      nav("台北站 → 花莲站", "taipei", "hualien"),
-      nav("花莲站 → 七星潭", "hualien", "qixingtan"),
+      transfer("台北站 → 花莲站", "taipei", "hualien"),
+      transfer("花莲站 → 七星潭", "hualien", "qixingtan"),
       nav("花莲站 → 市区（天气替换）", "hualien", "hualienCity"),
     ],
     "花莲 · 第1晚（车站／市区待选）",
@@ -1241,8 +1361,8 @@ function eastPlans(start: number): TaiwanDay[] {
       ),
     ],
     [
-      nav("花莲站 → 台东站", "hualien", "taitung"),
-      nav("台东站 → 铁花商圈", "taitung", "tiehua"),
+      transfer("花莲站 → 台东站", "hualien", "taitung"),
+      transfer("台东站 → 铁花商圈", "taitung", "tiehua"),
       nav("铁花商圈 → 海滨公园（替换）", "tiehua", "taitungCoast", "walking"),
     ],
     "台东 · 第1晚（市区待选）",
@@ -1299,10 +1419,10 @@ function eastPlans(start: number): TaiwanDay[] {
       ),
     ],
     [
-      nav("台东站 → 枋寮站", "taitung", "fangliao"),
-      nav("枋寮站 → 台南站", "fangliao", "tainan"),
+      transfer("台东站 → 枋寮站", "taitung", "fangliao"),
+      transfer("枋寮站 → 台南站", "fangliao", "tainan"),
       nav("台南站 → 中西区参考点", "tainan", "oldtown"),
-      nav("中西区 → 盐埕天后宫", "oldtown", "temple"),
+      transfer("中西区 → 盐埕天后宫", "oldtown", "temple"),
       nav(
         start === 10 ? "盐埕天后宫 → 大东夜市" : "盐埕天后宫 → 武圣夜市",
         "temple",
@@ -1361,15 +1481,15 @@ function eastPlans(start: number): TaiwanDay[] {
       ...portStops().map((s) => ({ ...s, priority: "optional" as const })),
     ],
     [
-      nav("中西区 → 安平树屋（古迹方案一）", "oldtown", "tree"),
+      transfer("中西区 → 安平树屋（古迹方案一）", "oldtown", "tree"),
       nav("树屋 → 古堡", "tree", "fort", "walking"),
       nav("古堡 → 安平老街", "fort", "anping", "walking"),
       nav("中西区 → 孔庙（古迹方案二）", "oldtown", "confucius", "walking"),
       nav("中西区 → 台南站", "oldtown", "tainan"),
-      nav("台南站 → 新左营", "tainan", "zuoying"),
+      transfer("台南站 → 新左营", "tainan", "zuoying"),
       nav("新左营 → 龙虎塔（高雄方案一）", "zuoying", "dragon"),
       nav("龙虎塔 → 春秋阁", "dragon", "spring", "walking"),
-      nav("新左营 → 美丽岛取放行李", "zuoying", "formosa"),
+      transfer("新左营 → 美丽岛取放行李", "zuoying", "formosa"),
       ...portLegs(),
     ],
     "高雄 · 第1晚（交通节点待选）",
@@ -1394,7 +1514,6 @@ function eastPlans(start: number): TaiwanDay[] {
   // Recompute route summaries when a template's stops were changed.
   for (const d of days) {
     d.route = d.stops.map((s) => s.name).join(" → ");
-    d.previewUrl = `https://www.google.com/maps/dir/${d.stops.map((s) => encodeURIComponent(s.mapQuery)).join("/")}/`;
   }
   return days;
 }
@@ -1416,14 +1535,14 @@ const bathStop = () =>
 const northLinks = () => [
   nav("淡水站 → 老街文化阿给", "tamsui", "agei", "walking"),
   nav("文化阿给 → 淡水渡船码头", "agei", "tamsuiPier", "walking"),
-  nav("淡水 → 八里码头查渡轮", "tamsuiPier", "baliPier"),
+  transfer("淡水 → 八里码头查渡轮", "tamsuiPier", "baliPier"),
   nav("八里码头 → 渡船头老街", "baliPier", "bali", "walking"),
   nav("八里老街 → 码头返程", "bali", "baliPier", "walking"),
-  nav("八里 → 淡水返程渡轮", "baliPier", "tamsuiPier"),
+  transfer("八里 → 淡水返程渡轮", "baliPier", "tamsuiPier"),
   nav("淡水码头 → 淡水站", "tamsuiPier", "tamsui", "walking"),
-  nav("淡水站 → 新北投站（北投站换乘）", "tamsui", "beitou"),
+  transfer("淡水站 → 新北投站（北投站换乘）", "tamsui", "beitou"),
   nav("新北投站 → 南丰天玥泉", "beitou", "bath", "walking"),
-  nav("南丰天玥泉 → 民权西路站（泡完返程）", "bath", "minquan"),
+  transfer("南丰天玥泉 → 民权西路站（泡完返程）", "bath", "minquan"),
   link("淡水八里渡轮与末班公告", "https://www.shuf168.com.tw/"),
 ];
 function cityAndNorth(id: number, start: number, office: boolean) {
@@ -1499,10 +1618,10 @@ function cityAndNorth(id: number, start: number, office: boolean) {
         ? [
             nav("霞海城隍庙 → 总统府三号门", "xiahai", "office"),
             nav("三号门 → 西门午餐", "office", "ximen", "walking"),
-            nav("西门 → 淡水站", "ximen", "tamsui"),
+            transfer("西门 → 淡水站", "ximen", "tamsui"),
             link("总统府工作日上午开放", sources.president),
           ]
-        : [nav("霞海城隍庙 → 淡水站", "xiahai", "tamsui")]),
+        : [transfer("霞海城隍庙 → 淡水站", "xiahai", "tamsui")]),
       ...northLinks(),
     ],
     `台北 · 第${id}晚`,
@@ -1634,7 +1753,7 @@ function newSkyline(start: number) {
           ]
         : [nav("台北车站 → 史博馆", "taipei", "history")]),
       nav("史博馆 → 中正纪念堂（可选）", "history", "cks", "walking"),
-      nav("史博馆 → 国父纪念馆", "history", "memorial"),
+      transfer("史博馆 → 国父纪念馆", "history", "memorial"),
       nav("国父园区 → 101", "memorial", "tower", "walking"),
       nav("101 → 虎林街黄昏市场", "tower", "hulin"),
       nav("虎林市场 → 惠安公园", "hulin", "huiAn"),
@@ -1656,10 +1775,9 @@ function newSkyline(start: number) {
     "台北 · 第2晚",
     [
       section(
-        "白天与夜晚怎么取舍",
+        "信义区的白天与傍晚",
         [
           "101 留白天，市场开摊后去虎林街，再从惠安公园接竹村巷口。走累了就从市场直接去竹村，拍完在信义区吃晚饭。",
-          "信义区可在鼎泰丰 101／A4 店或欣叶台菜 A9 吃饭，也可以去临江街夜市。排队长就换一家，给晚上留点散步时间。",
         ],
         undefined,
         true,
@@ -1730,11 +1848,11 @@ function newSouthbound(start: number) {
       nav("台北车站 → 板桥站（采购可选）", "taipei", "banqiao"),
       nav("板桥站 → 小潘中正店", "banqiao", "bakery", "walking"),
       nav("小潘 → 台北车站（取箱、搭高铁）", "bakery", "taipei"),
-      nav("高铁台北 → 高铁台南", "taipei", "hsrTainan"),
-      nav("高铁台南 → 沙仑站步行", "hsrTainan", "shalun", "walking"),
-      nav("沙仑 → 台铁台南站", "shalun", "tainan"),
+      transfer("高铁台北 → 高铁台南", "taipei", "hsrTainan"),
+      transfer("高铁台南 → 沙仑站步行", "hsrTainan", "shalun", "walking"),
+      transfer("沙仑 → 台铁台南站", "shalun", "tainan"),
       nav("台南站 → 中西区参考点", "tainan", "oldtown"),
-      nav("中西区 → 盐埕天后宫", "oldtown", "temple"),
+      transfer("中西区 → 盐埕天后宫", "oldtown", "temple"),
       nav("盐埕天后宫 → 中西区晚餐", "temple", "oldtown"),
       nav("赤崁楼周边 → Bar TCRC", "oldtown", "tcrc", "walking"),
       link("Bar TCRC · 店家订位", sources.tcrc),
@@ -1878,8 +1996,42 @@ function buildPlan(start: 10 | 11, journey: "west" | "east"): TaiwanPlan {
     d.route = east ? eastRoutes[index] : westRoutes[westIndex];
     if (!east && start === 10 && index === 1) d.route = "总统府 → " + d.route;
   });
-  for (const d of days)
-    d.previewUrl = `https://www.google.com/maps/dir/${d.stops.map((s) => encodeURIComponent(s.mapQuery)).join("/")}/`;
+  const detours = new Set([
+    place.cks,
+    place.bali,
+    place.bakery,
+    place.danDan,
+    place.acai,
+    place.art,
+    place.temple,
+    place.sizihwan,
+    place.dragon,
+    place.hualienCity,
+    place.taitungCoast,
+  ]);
+  for (const d of days) {
+    const points = d.stops
+      .filter((s) => s.priority === "core" || !detours.has(s.mapQuery))
+      .map((s) => s.mapQuery);
+    if (d.id === 1) points.splice(1, 0, place.a1);
+    if (!east && d.id === 5)
+      points.splice(
+        points.indexOf(place.hsrTainan) + 1,
+        0,
+        place.shalun,
+        place.tainan,
+      );
+    if (!east && d.id === 7) {
+      points.splice(points.indexOf(place.kaohsiung), 0, place.tainan);
+      const coast = points.indexOf(place.beach);
+      points.splice(coast + 1, 0, place.cijin, place.gushan);
+      points.splice(coast, 0, place.gushan, place.cijin);
+    }
+    if (east && d.id === 4)
+      points.splice(points.indexOf(place.hualien), 0, place.taipei);
+    if (east && d.id === 5) points.unshift(place.hualien);
+    d.previewUrl = googleDayRoute(points, d.id === 8 ? "transit" : undefined);
+  }
   if (!east) {
     days[0].sections.push(yilan);
   }

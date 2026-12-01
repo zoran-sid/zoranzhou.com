@@ -5,13 +5,15 @@ import {
   taiwanRailNotes,
 } from "../data/taiwan-trip";
 import TaiwanFoodChecklist from "./TaiwanFoodChecklist.astro";
-import { googleRoute } from "../lib/taiwan-maps";
+import { googlePlace, googleRoute } from "../lib/taiwan-maps";
 const overviewUrl =
   "https://www.google.com/maps/d/viewer?mid=1Ec_1onClYPemjfsmEu9-msAGLCEMI1c";
 const overviewEmbed =
   "https://www.google.com/maps/d/u/0/embed?mid=1Ec_1onClYPemjfsmEu9-msAGLCEMI1c&ehbc=2E312F&ll=23.85%2C121.0&z=7";
 const first = plans[0];
-const firstRoute = googleRoute(first.days[0].legs[0].url)!;
+const firstPlace = googlePlace(first.days[0].stops[0]);
+const hasManyWaypoints = (url: string) =>
+  (new URL(url).searchParams.get("waypoints")?.split("|").length ?? 0) > 3;
 ---
 
 <section
@@ -61,7 +63,7 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
       >
     </div>
     <p id="tw-overview-help">
-      拖动、放大看台北、台南和高雄的街区分布。总览图层仍是上一版，最新地点和走法可按下方的日期与分段导航查看。
+      拖动、放大看台北、台南和高雄的街区分布。总览图层仍是上一版，最新地点按下方的当日路线查看。
     </p>
     <iframe
       src={overviewEmbed}
@@ -134,6 +136,19 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
                 </>
               </header>
               <p class="tw-day-note">{day.note}</p>
+              <a
+                class="tw-preview tw-day-route"
+                href={day.previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                在 Google Maps 打开当天路线 <span aria-hidden="true">↗</span>
+              </a>
+              {hasManyWaypoints(day.previewUrl) && (
+                <p class="tw-day-route-note">
+                  途经点较多，手机上用 Google Maps App 查看更完整。
+                </p>
+              )}
               <ol class="tw-stops" aria-label="当天地点顺序">
                 {day.stops.map((stop, n) => (
                   <li data-stop-row={n}>
@@ -146,7 +161,7 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
                     >
                       {n + 1}
                     </button>
-                    <div>
+                    <div class="tw-stop-content">
                       <div class="tw-stop-meta">
                         <span
                           class:list={[
@@ -159,55 +174,102 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
                         <span>{stop.kind}</span>
                         <span>{stop.period}</span>
                       </div>
-                      <h4>{stop.name}</h4>
-                      <p class="tw-approach">{stop.approach}</p>
-                      <p>{stop.detail}</p>
+                      {!stop.food?.standalone && (
+                        <>
+                          <h4>{stop.name}</h4>
+                          <p class="tw-approach">{stop.approach}</p>
+                          <p>{stop.detail}</p>
+                        </>
+                      )}
+                      {stop.food && (
+                        <details class="tw-route-food" data-route-food>
+                          <summary>
+                            <span class="tw-route-food-label">美食</span>
+                            <span>{stop.food.label ?? stop.name}</span>
+                          </summary>
+                          <div class="tw-route-food-body">
+                            {stop.food.standalone && (
+                              <>
+                                <p>{stop.detail}</p>
+                                <p>{stop.approach}</p>
+                              </>
+                            )}
+                            {stop.food.notes?.map((note) => (
+                              <p>{note}</p>
+                            ))}
+                            {(stop.food.links || stop.food.standalone) && (
+                              <ul class="tw-route-food-links">
+                                {stop.food.links?.map((item) => (
+                                  <li>
+                                    <a
+                                      href={item.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      {item.label}{" "}
+                                      <span aria-hidden="true">↗</span>
+                                    </a>
+                                  </li>
+                                ))}
+                                {stop.food.standalone && (
+                                  <li>
+                                    <a
+                                      href={googlePlace(stop).url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      在地图中打开店铺{" "}
+                                      <span aria-hidden="true">↗</span>
+                                    </a>
+                                  </li>
+                                )}
+                              </ul>
+                            )}
+                            {stop.food.areas && (
+                              <TaiwanFoodChecklist areas={stop.food.areas} />
+                            )}
+                          </div>
+                        </details>
+                      )}
                     </div>
                   </li>
                 ))}
               </ol>
               <div class="tw-stay">
                 <>
-                  <span>今晚住哪</span>
+                  <span>住宿</span>
                   <strong>{day.stay}</strong>
                 </>
               </div>
-              <div class="tw-legs">
-                <>
-                  <h4>分段导航与票务</h4>
-                  <ul>
-                    {day.legs.map((leg) => (
-                      <li>
-                        {googleRoute(leg.url) && (
-                          <button
-                            type="button"
-                            class="tw-show-route"
-                            data-map-leg={day.legs.indexOf(leg)}
+              <details class="tw-extra tw-legs">
+                <summary>公共交通、换乘与票务</summary>
+                <ul>
+                  {day.legs.map(
+                    (leg, index) =>
+                      (leg.transfer || !googleRoute(leg.url)) && (
+                        <li>
+                          {leg.transfer && (
+                            <button
+                              type="button"
+                              class="tw-show-route"
+                              data-map-leg={index}
+                            >
+                              在地图查看
+                            </button>
+                          )}
+                          <a
+                            href={leg.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
                           >
-                            在地图查看
-                          </button>
-                        )}
-                        <a
-                          href={leg.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {leg.label}
-                          <span aria-hidden="true"> ↗</span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                  <a
-                    class="tw-preview"
-                    href={day.previewUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    地点总览（含可选支线，交通请逐段查看）↗
-                  </a>
-                </>
-              </div>
+                            {leg.label}
+                            <span aria-hidden="true"> ↗</span>
+                          </a>
+                        </li>
+                      ),
+                  )}
+                </ul>
+              </details>
               {day.sections.map((item) =>
                 item.collapsible ? (
                   <details class="tw-extra">
@@ -257,7 +319,6 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
               )}
               {day.id === 1 && (
                 <>
-                  <TaiwanFoodChecklist prefix={plan.id} />
                   <details class="tw-extra tw-rail-plan">
                     <summary>{taiwanRailNotes.title}</summary>
                     {taiwanRailNotes.paragraphs.map((text) => (
@@ -399,17 +460,19 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
                                       target="_blank"
                                       rel="noopener noreferrer"
                                     >
-                                      地点预览 ↗
+                                      当天路线 ↗
                                     </a>
-                                    {day.legs.map((leg) => (
-                                      <a
-                                        href={leg.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                      >
-                                        {leg.label} ↗
-                                      </a>
-                                    ))}
+                                    {day.legs
+                                      .filter((leg) => leg.transfer)
+                                      .map((leg) => (
+                                        <a
+                                          href={leg.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                        >
+                                          {leg.label} ↗
+                                        </a>
+                                      ))}
                                   </li>
                                 ))}
                               </ul>
@@ -439,25 +502,25 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
         )
       }
     </div>
-    <aside class="tw-map-column" aria-label="Google Maps 分段路线">
+    <aside class="tw-map-column" aria-label="Google Maps 地点与换乘">
       <div class="tw-map-sticky">
         <div class="tw-map-heading">
           <strong data-map-title>{first.days[0].name}</strong><a
-            data-map-external
-            href={firstRoute.url}
+            data-map-day
+            href={first.days[0].previewUrl}
             target="_blank"
-            rel="noopener noreferrer">打开 Google Maps ↗</a
+            rel="noopener noreferrer">当天路线 ↗</a
           >
         </div>
         <label class="tw-map-route-label" for="tw-map-route"
           >选择路线或地点</label
         >
         <select id="tw-map-route" data-map-route>
-          <optgroup label="分段路线"
+          <optgroup label="公共交通与换乘"
             >{
               first.days[0].legs.map(
                 (leg, index) =>
-                  googleRoute(leg.url) && (
+                  leg.transfer && (
                     <option value={`leg:${index}`}>{leg.label}</option>
                   ),
               )
@@ -466,7 +529,7 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
           <optgroup label="地点位置"
             >{
               first.days[0].stops.map((stop, index) => (
-                <option value={`stop:${index}`}>
+                <option value={`stop:${index}`} selected={index === 0}>
                   {index + 1}. {stop.name}
                 </option>
               ))
@@ -477,8 +540,8 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
           <iframe
             data-tw-map
             class="tw-map"
-            src={firstRoute.embedUrl}
-            title={`Google Maps：${first.days[0].legs[0].label}`}
+            src={firstPlace.embedUrl}
+            title={`Google Maps：${first.days[0].stops[0].name}`}
             loading="lazy"
             referrerpolicy="strict-origin-when-cross-origin"
             allowfullscreen></iframe>
@@ -486,12 +549,19 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
             正在载入 Google Maps…
           </p>
           <p class="tw-map-error" data-map-error hidden>
-            地图载入较慢，可以用上方链接打开 Google Maps。
+            地图载入较慢，可以用右上方链接打开当天路线。
           </p>
         </div>
-        <p class="tw-map-caption" data-map-caption>
-          Google Maps按公共交通规划这一段；在Google
-          Maps中核对出行日期、班次和换乘。景点的开放、预约与候位信息见当天行程。
+        <p class="tw-map-caption">
+          <span data-map-caption
+            >当前显示单个地点。当天的地点顺序可在 Google Maps 中打开。</span
+          >
+          <a
+            data-map-external
+            href={firstPlace.url}
+            target="_blank"
+            rel="noopener noreferrer">打开所选项目 ↗</a
+          >
         </p>
         <p class="tw-map-selection" data-map-selection aria-live="polite">
           {first.days[0].legs[0].label}
@@ -564,7 +634,7 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
           place.embedUrl,
           place.url,
           `${index + 1}. ${stop.name}`,
-          "当前显示地点位置。需要查看实际走法时，选择上方的分段路线；入馆、步道开放和课程报到点按官方或订单信息确认。",
+          "当前显示单个地点。当天的地点顺序可在 Google Maps 中打开。",
         );
         selected = true;
       }
@@ -590,9 +660,9 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
     function loadDayMap() {
       const select = q<HTMLSelectElement>("[data-map-route]");
       const routeGroup = document.createElement("optgroup");
-      routeGroup.label = "分段路线";
+      routeGroup.label = "公共交通与换乘";
       day.legs.forEach((leg, index) => {
-        if (googleRoute(leg.url))
+        if (leg.transfer)
           routeGroup.append(new Option(leg.label, `leg:${index}`));
       });
       const placeGroup = document.createElement("optgroup");
@@ -602,10 +672,11 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
           new Option(`${index + 1}. ${stop.name}`, `stop:${index}`),
         ),
       );
-      select.replaceChildren(routeGroup, placeGroup);
-      selectMap(
-        routeGroup.firstElementChild?.getAttribute("value") ?? "stop:0",
+      select.replaceChildren(
+        ...(routeGroup.children.length ? [routeGroup] : []),
+        placeGroup,
       );
+      selectMap("stop:0");
     }
     frame.addEventListener("load", () => {
       frame.classList.remove("is-loading");
@@ -650,6 +721,7 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
         item.classList.remove("is-active"),
       );
       q<HTMLElement>("[data-map-title]").textContent = day.name;
+      q<HTMLAnchorElement>("[data-map-day]").href = day.previewUrl;
       loadDayMap();
     }
     qa<HTMLButtonElement>("[data-day]").forEach((button) => {
@@ -804,10 +876,6 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
       qa<HTMLInputElement>("[data-food-id]").forEach(
         (input) => (input.checked = checked.has(input.dataset.foodId!)),
       );
-      qa<HTMLElement>("[data-food-count]").forEach(
-        (counter) =>
-          (counter.textContent = `${checked.size} / ${foodIds.size}`),
-      );
     }
     qa<HTMLInputElement>("[data-food-id]").forEach((input) =>
       input.addEventListener("change", () => {
@@ -818,25 +886,8 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
         try {
           localStorage.setItem(foodKey, JSON.stringify([...checked]));
         } catch {
-          qa<HTMLElement>("[data-food-storage]").forEach(
-            (message) =>
-              (message.textContent =
-                "浏览器未开放保存，勾选仅在本次页面内保留。"),
-          );
+          /* The open page still retains the selections. */
         }
-      }),
-    );
-    qa<HTMLSelectElement>("[data-food-filter]").forEach((select) =>
-      select.addEventListener("change", () => {
-        select
-          .closest("[data-food-root]")!
-          .querySelectorAll<HTMLElement>("[data-food-areas]")
-          .forEach(
-            (row) =>
-              (row.hidden =
-                select.value !== "all" &&
-                !JSON.parse(row.dataset.foodAreas!).includes(select.value)),
-          );
       }),
     );
     syncFood();
@@ -933,61 +984,82 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
     border-radius: 5px;
     min-height: 44px;
   }
-  .tw-food summary span {
-    color: var(--muted);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+  .tw-stop-content {
+    min-width: 0;
   }
-  .tw-food-filter {
-    display: grid;
-    gap: 6px;
-    margin: 16px 0;
+  .tw-route-food {
+    --food-accent: #884324;
+    --food-surface: color-mix(in srgb, #b96537 9%, var(--surface));
+    margin-top: 9px;
+    border-inline-start: 2px solid var(--food-accent);
+    background: var(--food-surface);
+  }
+  :global(.dark) .tw-route-food {
+    --food-accent: #efb28d;
+    --food-surface: color-mix(in srgb, #b96537 16%, var(--surface));
+  }
+  .tw-route-food summary {
+    color: var(--ink);
+    cursor: pointer;
+    padding: 11px 13px;
+    min-block-size: 44px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.55;
+  }
+  .tw-route-food summary::marker {
+    color: var(--food-accent);
+  }
+  .tw-route-food-label {
+    color: var(--food-accent);
+    margin-inline: 4px 8px;
+  }
+  .tw-route-food-body {
+    padding: 0 13px 12px;
+  }
+  .tw-planner .tw-route-food-body p + p {
+    margin-top: 6px;
+  }
+  .tw-planner .tw-route-food-links,
+  .tw-planner :global(.tw-food-list) {
+    margin-top: 8px;
+    list-style: none;
+    padding-inline-start: 0;
+  }
+  .tw-route-food-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
     font-size: 13px;
   }
-  .tw-food-filter select {
-    width: 100%;
-    padding: 8px;
-    background: var(--surface);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    min-height: 44px;
-  }
-  .tw-food-list li {
+  .tw-route-food :global(.tw-food-list li) {
     border-top: 1px solid var(--line);
   }
-  .tw-food-list label {
+  .tw-route-food :global(.tw-food-list label) {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    padding: 15px 0;
+    gap: 10px;
+    padding-block: 9px;
+    min-height: 44px;
     cursor: pointer;
   }
-  .tw-food-list input {
-    width: 18px;
-    height: 18px;
+  .tw-route-food :global(.tw-food-list input) {
+    width: 17px;
+    height: 17px;
     flex-shrink: 0;
-    margin-top: 5px;
-    accent-color: var(--accent);
+    margin-top: 3px;
+    accent-color: var(--food-accent);
   }
-  .tw-food-list label > span {
+  .tw-route-food :global(.tw-food-list label > span) {
     display: grid;
-    gap: 4px;
+    gap: 2px;
+    font-size: 13px;
   }
-  .tw-food-list strong {
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .tw-food-list small {
-    font-size: 11px;
+  .tw-route-food :global(.tw-food-list label > span > span) {
     color: var(--muted);
   }
-  .tw-food-list span span {
-    font-size: 13px;
-    line-height: 1.8;
-  }
-  .tw-food-list input:checked + span strong {
+  .tw-route-food :global(.tw-food-list input:checked + span strong) {
     text-decoration: underline;
     text-underline-offset: 4px;
   }
@@ -1213,14 +1285,14 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
   .tw-stops {
     counter-reset: stops;
   }
-  .tw-planner .tw-stops li {
+  .tw-planner .tw-stops > li {
     display: grid;
     grid-template-columns: 30px 1fr;
     gap: 14px;
     position: relative;
     padding-bottom: 28px;
   }
-  .tw-stops li:not(:last-child)::before {
+  .tw-stops > li:not(:last-child)::before {
     content: "";
     position: absolute;
     top: 30px;
@@ -1284,10 +1356,22 @@ const firstRoute = googleRoute(first.days[0].legs[0].url)!;
     font-size: 14px;
     font-weight: 500;
   }
-  .tw-legs {
-    padding: 22px 0;
+  .tw-legs > ul {
+    margin-top: 12px;
   }
-  .tw-planner .tw-legs h4,
+  .tw-planner .tw-day-route {
+    margin: 0 0 18px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .tw-planner .tw-day-route-note {
+    color: var(--muted);
+    font-size: 12px;
+    margin: -14px 0 18px;
+  }
   .tw-culture h4 {
     font-size: 15px;
     font-weight: 600;
