@@ -1,6 +1,8 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseMediaList } from "../src/lib/media/list";
+import { cacheMediaCovers } from "./media/covers";
 import {
   DOUBAN_COLLECTION_URL,
   fetchAllDoubanMovies,
@@ -28,8 +30,9 @@ function usage(): string {
     "Options:",
     "  --input <file-or-dir>  Read saved .html pages or an exported .json file",
     "  --delay <milliseconds> Delay between network requests (default: 2000)",
-    "  --dry-run              Parse and merge without writing media.md",
-    "  --output <path>        Alternate output file (primarily for safe testing)",
+    "  --dry-run              Preview the merge without writing files or caching covers",
+    "                        Normal updates to media.md also cache movie and TV covers.",
+    "  --output <path>        Alternate output file without repository cover updates",
     "  --help                 Show this help",
   ].join("\n");
 }
@@ -369,7 +372,10 @@ function countMovieRows(markdown: string): number {
   return parseMediaTable(lines.slice(tableStart, tableEnd)).rows.length;
 }
 
-export async function runMediaUpdate(options: CliOptions): Promise<void> {
+export async function runMediaUpdate(
+  options: CliOptions,
+  repositoryRoot = REPOSITORY_ROOT,
+): Promise<void> {
   const current = await fs.readFile(options.output, "utf8").catch((error) => {
     throw new Error(
       `Cannot read Media data file ${options.output}: ${(error as Error).message}`,
@@ -397,6 +403,22 @@ export async function runMediaUpdate(options: CliOptions): Promise<void> {
   console.log(
     `[media:update] Updated ${options.output} atomically (${rowCount} movie rows).`,
   );
+  if (
+    path.resolve(options.output) ===
+    path.join(repositoryRoot, "src/content/media.md")
+  ) {
+    const films = parseMediaList(updated).filter(
+      (item) => item.category === "movies" || item.category === "tv",
+    );
+    const result = await cacheMediaCovers(
+      repositoryRoot,
+      films,
+      "[media:update]",
+    );
+    console.log(
+      `[media:update] Covers: ${result.downloaded} downloaded, ${result.indexed} indexed, ${result.failed} unavailable, ${result.withoutSource} without a source.`,
+    );
+  }
   console.log(
     "[media:update] Review the Git diff; this command does not commit or push changes.",
   );

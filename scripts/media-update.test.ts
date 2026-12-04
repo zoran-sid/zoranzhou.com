@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import sharp from "sharp";
 import { fetchAllDoubanMovies, parseDoubanPage } from "./media/douban";
 import { parseMediaTable, replaceMoviesTable } from "./media/markdown";
 import { loadMoviesFromInput, runMediaUpdate } from "./media-update";
@@ -253,6 +254,88 @@ test("loads exported JSON and dry-runs without changing the output", async () =>
     );
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("normal updates cache displayed covers and retry temporary failures", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "media-update-covers-"));
+  try {
+    const input = path.join(root, "movies.json");
+    const output = path.join(root, "src/content/media.md");
+    const index = path.join(root, "src/data/media-covers.json");
+    const posters = [
+      "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p123.jpg",
+      "https://example.com/second.jpg",
+    ];
+    await fs.mkdir(path.dirname(output), { recursive: true });
+    await fs.writeFile(output, mediaSource);
+    await fs.writeFile(
+      input,
+      JSON.stringify([
+        {
+          subjectId: "123",
+          title: "测试电影 / Test Movie",
+          poster: posters[0],
+        },
+        { subjectId: "456", title: "Second movie", poster: posters[1] },
+      ]),
+    );
+    const jpeg = await sharp({
+      create: { width: 600, height: 900, channels: 3, background: "#52647a" },
+    })
+      .jpeg()
+      .toBuffer();
+    const requests: string[] = [];
+    const warnings: string[] = [];
+    let secondAvailable = false;
+    t.mock.method(console, "warn", (message: string) => warnings.push(message));
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (source: string, options: RequestInit) => {
+        requests.push(source);
+        if (source === posters[0]) {
+          assert.equal(
+            new Headers(options.headers).get("referer"),
+            "https://movie.douban.com/subject/123/",
+          );
+        }
+        if (source === posters[1] && !secondAvailable)
+          return new Response(null, { status: 503 });
+        return new Response(new Uint8Array(jpeg), {
+          headers: { "Content-Type": "image/jpeg" },
+        });
+      },
+    );
+
+    await runMediaUpdate({ dryRun: true, input, output }, root);
+    assert.deepEqual(requests, []);
+    await assert.rejects(fs.stat(index), { code: "ENOENT" });
+    assert.equal(await fs.readFile(output, "utf8"), mediaSource);
+
+    const options = { dryRun: false, input, output };
+    await runMediaUpdate(options, root);
+    assert.match(await fs.readFile(output, "utf8"), /Second movie/);
+    assert.match(warnings.join("\n"), /Second movie.*503/);
+    const firstIndex = JSON.parse(await fs.readFile(index, "utf8"));
+    assert.equal(firstIndex[posters[1]], undefined);
+    const cover = path.join(root, "public", firstIndex[posters[0]]);
+    const { format, width, height } = await sharp(cover).metadata();
+    assert.deepEqual([format, width, height], ["webp", 320, 480]);
+
+    secondAvailable = true;
+    await runMediaUpdate(options, root);
+    const completed = JSON.parse(await fs.readFile(index, "utf8"));
+    assert.equal(completed[posters[0]], firstIndex[posters[0]]);
+    assert.ok(
+      (
+        await fs.stat(path.join(root, "public", completed[posters[1]]))
+      ).isFile(),
+    );
+    await runMediaUpdate(options, root);
+    assert.deepEqual(requests, [posters[0], posters[1], posters[1]]);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
   }
 });
 
