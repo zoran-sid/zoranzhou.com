@@ -31,7 +31,9 @@ test("notes form descending calendar groups in Hong Kong time, including year bo
   );
   assert.equal(groups[0].weekday, "星期日");
   assert.equal(groups[0].entries[0].text, "newest");
-  assert.equal(groupNotes(entries, "en")[0].label, "February");
+  assert.equal(groups[0].label, "2月1日");
+  assert.equal(groups[3].label, "12月31日");
+  assert.equal(groupNotes(entries, "en")[0].label, "1 Feb");
   assert.equal(
     entries[0].text,
     "older",

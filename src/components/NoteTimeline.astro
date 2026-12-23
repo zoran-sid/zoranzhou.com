@@ -38,8 +38,7 @@ const zh = locale === "zh-CN";
           <section class="note-day" data-note-day={group.key}>
             <h3 class="note-day__date">
               <time datetime={group.key}>
-                <strong>{group.day}</strong>
-                <span>{zh ? `${Number(group.month)} 月` : group.label}</span>
+                <span>{group.label}</span>
                 <small>{group.weekday}</small>
               </time>
             </h3>

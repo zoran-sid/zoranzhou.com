@@ -27,8 +27,6 @@ export function groupNotes<T extends { data: { date: Date } }>(
   type Day = {
     key: string;
     year: string;
-    month: string;
-    day: string;
     label: string;
     weekday: string;
     entries: T[];
@@ -45,9 +43,10 @@ export function groupNotes<T extends { data: { date: Date } }>(
     timeZone: noteTimeZone,
     weekday: "long",
   });
-  const monthName = new Intl.DateTimeFormat(language, {
+  const dayLabel = new Intl.DateTimeFormat(language, {
     timeZone: noteTimeZone,
-    month: "long",
+    month: "short",
+    day: "numeric",
   });
   for (const entry of [...entries].sort(
     (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
@@ -62,9 +61,7 @@ export function groupNotes<T extends { data: { date: Date } }>(
       group = {
         key,
         year,
-        month,
-        day,
-        label: monthName.format(date),
+        label: dayLabel.format(date),
         weekday: weekday.format(date),
         entries: [],
       };

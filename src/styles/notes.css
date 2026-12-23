@@ -1,13 +1,13 @@
 .notes-page {
-  max-width: 42rem;
-  padding-block: clamp(2rem, 6vw, 5rem) 5rem;
+  max-width: 44rem;
+  padding-block: clamp(1.5rem, 3.5vw, 3.25rem) clamp(3rem, 6vw, 5rem);
 }
 .note-timeline__heading {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: clamp(2rem, 4vw, 3.25rem);
+  gap: 0.5rem 1rem;
+  margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
 }
 .note-timeline__heading:not(:first-child) {
   margin-top: 3.5rem;
@@ -16,11 +16,11 @@
 }
 .notes-page h1 {
   margin: 0;
-  font: 400 clamp(2rem, 5vw, 3rem)/1.35 var(--font-title);
+  font: 400 clamp(2rem, 3.2vw, 2.5rem)/1.3 var(--font-title);
 }
 .note-timeline__year {
-  margin: 0 0 0 auto;
-  font: 400 1.5rem/1.2 var(--font-display-en);
+  margin: 0;
+  font: 400 1.25rem/1.25 var(--font-display-en);
   color: var(--muted);
 }
 .notes-page__empty p {
@@ -39,8 +39,8 @@
 }
 .note-day {
   display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr);
-  gap: 1.5rem;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: clamp(1.25rem, 2vw, 1.75rem);
 }
 .note-day + .note-day {
   margin-top: 2.875rem;
@@ -54,11 +54,12 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.4rem 0.5rem;
+  gap: 0.25rem 0.75rem;
 }
-.note-day__date strong {
-  font: 400 2.3125rem/1 var(--font-display-en);
+.note-day__date span {
+  font: 400 1.25rem/1.55 var(--font-title);
   color: var(--ink);
+  white-space: nowrap;
 }
 .note-day__date small {
   flex-basis: 100%;
@@ -73,7 +74,7 @@
 .note-entry__body,
 .note-entry__excerpt {
   color: var(--ink);
-  font: clamp(1rem, 1.5vw, 1.1rem)/1.88 var(--font-body);
+  font: clamp(1rem, 1.5vw, 1.1rem)/1.8 var(--font-body);
   overflow-wrap: anywhere;
 }
 .note-entry__excerpt {
@@ -87,7 +88,7 @@
   margin-bottom: 0;
 }
 .note-entry__body p {
-  margin-block: 0 1rem;
+  margin-block: 0 0.5rem;
 }
 .note-entry__body :is(h2, h3, h4, h5, h6) {
   margin-block: 1.5rem 0.75rem;
@@ -150,8 +151,7 @@
   display: grid;
   grid-template-columns: repeat(var(--note-columns), minmax(0, 1fr));
   gap: 0.5rem;
-  margin-top: 1.25rem;
-  max-width: 34rem;
+  margin-top: 1rem;
 }
 .note-entry__photo {
   display: block;
@@ -169,18 +169,21 @@
   object-fit: cover;
 }
 .note-entry__gallery--single {
-  max-width: 20.625rem;
+  display: flex;
 }
 .note-entry__gallery--single .note-entry__photo {
   aspect-ratio: auto;
+  background: transparent;
+  max-width: 100%;
 }
 .note-entry__gallery--single img {
-  max-height: 28rem;
+  width: auto;
+  max-width: 100%;
   height: auto;
+  max-height: 30rem;
+  max-height: min(30rem, 65svh);
   object-fit: contain;
-}
-.note-entry__gallery--single img:not([width]) {
-  aspect-ratio: 3 / 2;
+  object-position: left center;
 }
 .note-entry__photos-more {
   margin-top: 0.5rem;
@@ -204,11 +207,10 @@
 }
 .note-entry__footer {
   display: flex;
-  justify-content: space-between;
-  max-width: 34rem;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 0.5rem;
+  gap: 0 1.25rem;
+  margin-top: 0.25rem;
   color: var(--muted);
 }
 .note-entry__footer a {
@@ -273,17 +275,13 @@
 @media (max-width: 640px) {
   .note-day {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.85rem;
+    gap: 0.625rem;
   }
-  .note-entry__gallery--single {
-    max-width: min(81%, 20.625rem);
-  }
-  .note-day__date strong {
-    font-size: 1.875rem;
+  .note-day__date span {
+    font-size: 1.1875rem;
   }
   .note-day__date small {
     flex-basis: auto;
-    margin-left: 0.35rem;
   }
   .note-day + .note-day {
     margin-top: 2rem;
