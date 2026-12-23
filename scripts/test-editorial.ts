@@ -4,6 +4,8 @@ import {
   findTranslation,
   hasReadableBody,
   isPublished,
+  isArticle,
+  writingSection,
   formatLabel,
   writingCategory,
   writingFormat,
@@ -101,6 +103,21 @@ test("research analysis is classified from its metadata, not as a guide", () => 
   assert.equal(formatLabel(analysis, "zh-CN"), "研究分析");
   assert.equal(formatLabel(entry({}, "essays"), "zh-CN"), "随笔");
   assert.equal(formatLabel(entry({ tags: ["Linux"] }), "en"), "Guides");
+});
+test("itineraries, everyday notes and technical guides keep distinct reading paths", () => {
+  const trip = entry({ format: "travel", publication: "approved" });
+  assert.equal(writingSection(trip), "travel");
+  assert.equal(writingCategory(trip), "life");
+  assert.equal(isArticle(trip), false);
+  assert.equal(isPublished(trip), true);
+  assert.equal(isPublished(entry({ format: "travel" })), false);
+  assert.equal(formatLabel(trip, "zh-CN"), "旅行攻略");
+  assert.equal(
+    writingSection(entry({ format: "note", tags: ["Travel"] })),
+    "note",
+  );
+  assert.equal(isArticle(entry({ format: "guide" })), true);
+  assert.equal(writingFormat(entry({ tags: ["Travel"] })), "essay");
 });
 test("filtered pagination preserves all entries and valid return links", () => {
   const entries = Array.from({ length: 23 }, (_, index) => index);

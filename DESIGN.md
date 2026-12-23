@@ -187,7 +187,7 @@ components:
 
 **Creative North Star: "随阅读展开的个人刊物"**
 
-用接近白色的浅蓝、浅紫、暖白渐变连接全站，微光点覆盖整个视口并缓慢漂移。首页的精选文章、生活与学习区域各有细线、日光和轨道的变化。字体、真实照片与文章结构保持清晰；技术正文沿用稳定的阅读排版。
+用接近白色的浅蓝、浅紫、暖白渐变连接全站，微光点覆盖整个视口并缓慢漂移。精选文章和点点滴滴用一条细线划分章节。字体、真实照片与文章结构保持清晰；技术正文沿用稳定的阅读排版。
 
 **Key Characteristics:**
 - 全屏浅色渐变随阅读位置变化，微光点持续缓慢移动
@@ -239,7 +239,10 @@ Taste 的调色库与真实案例研究用于比较方向；用户已否决其�
 
 ## Layout
 
-主站最大宽 76rem；长文为 42rem 正文和 14rem 目录，间距 5rem。首页以署名与“随记 / Notes”开篇：署名、一句身份与内容说明和两个入口（精选文章、关于我）在左，最新一条随记在右（1024px 以下改为上下排列）；没有记录时保留简短空状态与列表入口。随后是精选文章、项目（有内容时）、旅行手记、封面书架，以及并列的跑步记录和最近观影。主导航为五个直接入口：文章、随记、生活、近况、关于我，旁边保留展开按钮，打开精选页面（随笔、摄影、书架、足迹，各附一行说明）；手机抽屉列出五个入口及说明，下方一行精选。完整目录留在页脚。Writing 只列长文，按年份分组，以“技术指南 / 研究分析 / 随笔”一组类型筛选；随记保留在自己的时间线，Projects 是实际实践，Life 以摄影开篇，About 是头像与个人背景。Lab 保留当前学习与分阶段计划。
+主站最大宽 76rem，长文为 42rem 正文和 14rem 目录，间距 5rem。
+首页开篇为 Zoran 署名和下方的两句自述。精选文章和点点滴滴共用 1.47 比 1 的双栏比例。精选文章左侧主文带简介，右侧两篇只显示类型、日期和标题。点点滴滴左侧展示贡嘎照片与图注，右侧放两篇近期随笔及旅行攻略入口。首页短标题仅用于导读，原文标题保留。项目只在有公开内容时出现。书架、跑步、观影与页脚保持原有布局。
+主导航提供文章、随记、生活、近况和关于我。展开菜单包含随笔、旅行攻略、摄影、书架和足迹。文章按年份及技术指南、研究分析、随笔三类组织。生活下的旅行攻略独立展示每日路线、沿途住宿和城际交通。
+
 
 断点为 640、768、900、1024、1280px，具体组件按内容选择。窄屏单列，目录折叠，代码与表格在阅读列内部滚动。装饰层使用绝对或固定定位，不参与排版和命中测试。
 
@@ -247,7 +250,7 @@ Taste 的调色库与真实案例研究用于比较方向；用户已否决其�
 
 全屏背景固定于视口，颜色由滚动进度插值，140ms 时间常数使滚动停止后自然收住。微光点是 108 个确定位置、分为 9 组的 SVG 光点，缓慢漂移 18–28.4s；手机隐藏部分组并减小位移。无需 Canvas、滤镜模糊或动画依赖。
 
-**The Motion Rule.** 动态服务章节节奏。全屏光点串联阅读；精选文章使用细线随滚动延展，生活部分使用柔和日光漂移，项目与 Lab 使用慢速轨道。正文段落不逐段动画。内容默认可见，JavaScript 失败时仍可阅读。
+**The Motion Rule.** 动态服务章节节奏。全屏光点串联阅读；精选文章与点点滴滴靠字体和间距区分主次。项目与 Lab 使用慢速轨道。正文段落不逐段动画。内容默认可见，JavaScript 失败时仍可阅读。
 
 尊重 prefers-reduced-motion，保留静态渐变和光点。离开视口的章节动画暂停，隐藏标签页暂停光点、星光和章节循环。主题切换在隐藏页面时直接完成；滚动补间只在需要更新时申请帧。打印隐藏全部装饰。
 
@@ -372,16 +375,10 @@ remain code and build only; visual timing and rendering acceptance stay with the
 
 ## Mobile reading layout — 2026-10-25
 
-The supplied Picsew PDF guides the single-column reading order and two-column book
-shelf. At widths below 640px, homepage section headings, descriptions and collection
-links stack; descriptions keep the full reading width. Sections use 3rem vertical
-padding, while titles and their descriptions stay close. The current-learning text
-sits in the page flow instead of an inset tinted box.
-
-Little moments groups the landscape image, location/date, article title and summary
-into one featured entry. Recent reflections form a separate list with titles first,
-dates second and subtle separators. The collection link follows both groups. Desktop
-keeps the feature and the list beside each other; below 768px they stack in that order.
+Below 768px, the lead article sits above the two secondary stories. These share
+a row until the viewport falls below 540px. Little moments places the photograph
+and caption above two essays and the travel link. Each section heading shares a
+line with its collection link when space allows.
 
 Route details show date/location in one row and available distance/duration/elevation
 in a separate equal-width row. Their shared container uses only top/bottom rules, with
@@ -395,9 +392,7 @@ scrolling and the toolbar. The logo, language, search and theme controls remain 
 same DOM elements. Reduced motion skips the slide.
 
 
-### 随记预览（2026-10-25）
+### 随记时间线
 
-首页始终只展示最新一条随记；文字最多 5 行，配图最多 3 张。随记列表每页 10 条，每条文字最多 8 行、
-配图最多 6 张；详情保留完整图文。单图保留完整画面，多图采用紧凑网格，超出部分以 +N 表示。
-文字预览使用现有正文字体，时间和可选地点使用辅助文字样式；不增加滚动动画或地图加载。
-缩略图预留比例、延迟加载，正文和相册的完整内容通过明确链接访问。
+从主导航进入随记。桌面内容宽度上限为 42rem，左侧为日期与星期，右侧为正文和照片。640px 及以下日期放在正文上方。同一天的记录共用日期，每条下方保留时间和评论入口。时间线每页 10 条，滚动时自动续接，静态分页可独立访问。
+单图完整展示，多图先显示六张，其余可原地展开。地点和关联票根紧跟正文。年份与首屏标题对齐，跨年时单独标注新年份。

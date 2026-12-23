@@ -14,10 +14,9 @@ import { resolve, posix } from "node:path";
 interface Props {
   entry: WritingEntry;
   locale: Locale;
-  compact?: boolean;
   tickets?: CollectionEntry<"tickets">[];
 }
-const { entry, locale, compact = false, tickets = [] } = Astro.props;
+const { entry, locale, tickets = [] } = Astro.props;
 const zh = locale === "zh-CN";
 const id = noteAnchor(entry);
 const permalink = entryPath(entry);
@@ -28,7 +27,7 @@ const note = await renderTimelineNote(entry.body, {
   id,
   permalink,
   cover: entry.data.cover,
-  limit: compact ? (zh ? 180 : 320) : zh ? 420 : 700,
+  limit: zh ? 420 : 700,
   resolveImage: async (src) => {
     let decoded: string;
     try {
@@ -87,18 +86,6 @@ const photoGroups = [photos.slice(0, 6), photos.slice(6)].filter(
   data-note-entry
   aria-label={`${entry.data.title} · ${day} ${time}`}
 >
-  <header class="note-entry__date">
-    <a
-      href={`#${encodeURIComponent(id)}`}
-      aria-label={date.toLocaleString(zh ? "zh-CN" : "en-GB", {
-        timeZone: noteTimeZone,
-      })}
-    >
-      <time datetime={date.toISOString()}
-        ><span>{day}</span><span>{time}</span></time
-      >
-    </a>
-  </header>
   <div class="note-entry__main">
     <div data-note-copy>
       {
@@ -197,6 +184,14 @@ const photoGroups = [photos.slice(0, 6), photos.slice(6)].filter(
       )
     }
     <footer class="note-entry__footer">
+      <a
+        href={permalink}
+        aria-label={zh
+          ? `查看 ${day} ${time} 的随记`
+          : `Open note from ${day}, ${time}`}
+      >
+        <time datetime={date.toISOString()}>{time}</time>
+      </a>
       {
         note.unresolvedImages && (
           <a href={permalink}>
@@ -204,7 +199,21 @@ const photoGroups = [photos.slice(0, 6), photos.slice(6)].filter(
           </a>
         )
       }
-      <a href={`${permalink}#comments`}>{zh ? "评论" : "Comment"}</a>
+      <a href={`${permalink}#comments`}>
+        <svg
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          ><path
+            d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4.3-1L3 21l1.3-4.6A9 9 0 1 1 21 11.5Z"
+          ></path></svg
+        >
+        {zh ? "评论" : "Comment"}</a
+      >
     </footer>
   </div>
 </article>

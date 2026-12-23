@@ -17,16 +17,19 @@ test("notes form descending calendar groups in Hong Kong time, including year bo
     { data: { date: new Date("2025-12-31T15:59:00Z") }, text: "older" },
     { data: { date: new Date("2026-01-31T16:00:00Z") }, text: "newest" },
     { data: { date: new Date("2025-12-31T16:00:00Z") }, text: "new year" },
+    { data: { date: new Date("2026-01-01T15:59:00Z") }, text: "same day" },
+    { data: { date: new Date("2026-01-01T16:00:00Z") }, text: "next day" },
   ];
   const groups = groupNotes(entries, "zh-CN");
   assert.deepEqual(
-    groups.map(({ year, month }) => [year, month]),
-    [
-      ["2026", "02"],
-      ["2026", "01"],
-      ["2025", "12"],
-    ],
+    groups.map(({ key }) => key),
+    ["2026-02-01", "2026-01-02", "2026-01-01", "2025-12-31"],
   );
+  assert.deepEqual(
+    groups[2].entries.map((entry) => entry.text),
+    ["same day", "new year"],
+  );
+  assert.equal(groups[0].weekday, "星期日");
   assert.equal(groups[0].entries[0].text, "newest");
   assert.equal(groupNotes(entries, "en")[0].label, "February");
   assert.equal(

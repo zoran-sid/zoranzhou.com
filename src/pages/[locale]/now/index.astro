@@ -7,6 +7,7 @@ import {
   isRouteVisible,
   normalizeRouteEntries,
 } from "../../../lib/routes/content";
+import { writingFormat } from "../../../lib/content-policy";
 import { now } from "../../../data/now";
 import "../../../styles/personal.css";
 export function getStaticPaths() {
@@ -19,7 +20,14 @@ const writing = (await getWriting(locale)).map((entry) => ({
   description: entry.data.description,
   date: entry.data.date,
   href: entryPath(entry),
-  kind: zh ? "写下的记录" : "Published writing",
+  kind:
+    writingFormat(entry) === "travel"
+      ? zh
+        ? "旅行攻略"
+        : "Travel guide"
+      : zh
+        ? "写下的记录"
+        : "Published writing",
 }));
 const routes = normalizeRouteEntries(
   await getCollection("routes", ({ data }) => isRouteVisible(data)),
@@ -64,7 +72,8 @@ const years = [...new Set(moments.map((moment) => moment.date.getFullYear()))];
           }
         </p><p>{now[locale].body}</p><a
           class="text-link"
-          href={localizePath("/lab", locale)}>Web3 Lab</a>
+          href={localizePath("/lab", locale)}>Web3 Lab</a
+        >
       </div>
     </section>
     <p class="timeline-caption">

@@ -1,4 +1,5 @@
 ---
+import "../styles/notes.css";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import NoteTimeline from "./NoteTimeline.astro";
 import ArrowIcon from "./ArrowIcon.astro";
@@ -20,28 +21,12 @@ const description = zh
 
 <BaseLayout title={title} description={description}>
   <div class="page-container notes-page">
-    <header class="notes-page__intro">
-      <h1>{title}</h1>
-      <p>{description}</p>
-      <div class="notes-page__meta">
-        <span
-          >{
-            zh
-              ? `${page.total} 条随记 · 由近到远`
-              : `${page.total} ${page.total === 1 ? "note" : "notes"} · Newest first`
-          }</span
-        >
-        <span>{zh ? "香港时间 UTC+8" : "Hong Kong time · UTC+8"}</span>
-        <a href={localizePath("/subscribe", locale)}
-          >{zh ? "订阅更新" : "Subscribe"}</a
-        >
-      </div>
-    </header>
     {
       entries.length ? (
-        <NoteTimeline entries={entries} locale={locale} />
+        <NoteTimeline title={title} entries={entries} locale={locale} />
       ) : (
         <div class="notes-page__empty">
+          <h1>{title}</h1>
           <p>
             {zh
               ? "第一条随记还在酝酿。往后的片刻，会沿着时间留在这里。"
@@ -57,20 +42,22 @@ const description = zh
       page.last > 1 && (
         <nav
           class="pagination"
+          data-notes-pages
           aria-label={zh ? "随记时间线分页" : "Note timeline pages"}
         >
           {page.prev ? (
-            <a href={localizePath(page.prev, locale)}>
+            <a rel="prev" href={localizePath(page.prev, locale)}>
               <ArrowIcon direction="left" /> {zh ? "较新的随记" : "Newer notes"}
             </a>
           ) : (
             <span />
           )}
-          <span>
-            {page.current} / {page.last}
-          </span>
           {page.next ? (
-            <a href={localizePath(page.next, locale)}>
+            <a
+              rel="next"
+              data-notes-next
+              href={localizePath(page.next, locale)}
+            >
               {zh ? "更早的随记" : "Earlier notes"}{" "}
               <ArrowIcon direction="right" />
             </a>

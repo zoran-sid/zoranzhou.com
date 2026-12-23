@@ -3,7 +3,7 @@ import WritingArchive from "../../../../../components/WritingArchive.astro";
 import NotesArchive from "../../../../../components/NotesArchive.astro";
 import { getWriting } from "../../../../../lib/writing";
 import {
-  WRITING_FORMATS,
+  ARTICLE_FORMATS,
   writingFormat,
 } from "../../../../../lib/content-policy";
 import {
@@ -14,7 +14,7 @@ import { locales } from "../../../../../i18n/utils";
 export async function getStaticPaths() {
   const entries = await getWriting();
   return locales.flatMap((locale) =>
-    WRITING_FORMATS.flatMap((format) =>
+    (["note", ...ARTICLE_FORMATS] as const).flatMap((format) =>
       paginateEntries(
         entries.filter(
           (entry) =>

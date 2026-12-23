@@ -5,15 +5,17 @@ import SearchModal from "./SearchModal.astro";
 import { localizePath, LANG_COOKIE, type Locale } from "../i18n/utils";
 interface Props {
   alternateHref: string;
+  navigationSection?: "travel" | "notes";
 }
 const { alternateHref } = Astro.props;
 const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const alternateLocale: Locale = locale === "zh-CN" ? "en" : "zh-CN";
 const zh = locale === "zh-CN";
-const [section = "", sub, leaf] = Astro.url.pathname
+const [pathSection = "", sub, leaf] = Astro.url.pathname
   .split("/")
   .filter(Boolean)
   .slice(1);
+const section = Astro.props.navigationSection ?? pathSection;
 type Destination = {
   key: string;
   label: string;
@@ -68,6 +70,14 @@ const featured: Destination[] = [
       : "Travel, book reviews and looking back on life",
   },
   {
+    key: "travel",
+    label: zh ? "旅行攻略" : "Travel guides",
+    href: "/travel",
+    description: zh
+      ? "走过的路线、交通和住宿"
+      : "Itineraries, transport and places to stay",
+  },
+  {
     key: "photos",
     label: zh ? "摄影" : "Photographs",
     href: "/photos",
@@ -97,9 +107,15 @@ const current =
     ? "notes"
     : ["blog", "essays", "research", "tags"].includes(section)
       ? "writing"
-      : ["life", "photos", "library", "media", "map", "tickets"].includes(
-            section,
-          )
+      : [
+            "life",
+            "photos",
+            "library",
+            "media",
+            "map",
+            "tickets",
+            "travel",
+          ].includes(section)
         ? "life"
         : section;
 const currentFeature =

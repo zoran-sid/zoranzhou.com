@@ -1,10 +1,7 @@
 ---
 import WritingArchive from "../../../../../components/WritingArchive.astro";
 import { getWriting } from "../../../../../lib/writing";
-import {
-  writingCategory,
-  writingFormat,
-} from "../../../../../lib/content-policy";
+import { writingCategory, isArticle } from "../../../../../lib/content-policy";
 import {
   ARTICLE_PAGE_SIZE,
   paginateEntries,
@@ -12,9 +9,7 @@ import {
 import { locales } from "../../../../../i18n/utils";
 // Earlier subject URLs stay available; the writing index now leads with formats.
 export async function getStaticPaths() {
-  const entries = (await getWriting()).filter(
-    (entry) => writingFormat(entry) !== "note",
-  );
+  const entries = (await getWriting()).filter(isArticle);
   return locales.flatMap((locale) =>
     (["technology", "research", "life"] as const).flatMap((category) =>
       paginateEntries(

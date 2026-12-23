@@ -22,6 +22,7 @@ interface Props {
   description?: string;
   ogImage?: string;
   article?: boolean;
+  navigationSection?: "travel" | "notes";
   jsonld?: Record<string, unknown>;
   alternatePaths?: Partial<Record<Locale, string>>;
   mapStyles?: boolean;
@@ -157,7 +158,10 @@ const alternateHref =
         <div id="progress-bar" class="scroll-progress" aria-hidden="true" />
       )
     }
-    <Navigation alternateHref={alternateHref} />
+    <Navigation
+      alternateHref={alternateHref}
+      navigationSection={Astro.props.navigationSection}
+    />
     <main id="main-content" class="site-main" tabindex="-1"><slot /></main>
     <SiteFooter />
     <button

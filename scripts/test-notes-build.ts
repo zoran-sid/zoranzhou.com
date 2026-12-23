@@ -64,7 +64,7 @@ try {
   for (let i = 0; i < 10; i++)
     note(
       String(i),
-      `2027-01-${String(31 - i).padStart(2, "0")}T12:00:00+08:00`,
+      `2027-01-${String(31 - Math.floor(i / 2)).padStart(2, "0")}T${i % 2 ? "11" : "12"}:00:00+08:00`,
       `临时记录 ${i}。`,
     );
   note("old-year", "2026-12-31T23:59:00+08:00", "上一年的临时记录。");
@@ -111,7 +111,13 @@ try {
     (first.match(/<article\b[^>]*data-note-entry/g) ?? []).length,
     10,
   );
-  assert.equal((home.match(/<article\b[^>]*data-note-entry/g) ?? []).length, 1);
+  assert.ok(!home.includes("data-note-entry") && !home.includes(prefix));
+  assert.equal(first.split('data-note-day="2027-01-31"').length - 1, 1);
+  assert.ok(
+    first.includes('data-note-day="2027-01-27"') &&
+      second.includes('data-note-day="2027-01-27"'),
+  );
+  assert.ok(first.includes("data-notes-next"));
   assert.ok(
     first.includes('class="note-timeline__year"') && first.includes("2027"),
   );
@@ -165,7 +171,7 @@ try {
   );
   assert.ok(html("en/blog/formats/note").includes("English timeline</strong>"));
   console.log(
-    "PASS: timeline pagination, UTC+8 month/year grouping, full inline text, nine photos, local dimensions, location, ticket links, stable comments, bilingual pages and draft exclusion.",
+    "PASS: timeline pagination, UTC+8 day/year grouping, full inline text, nine photos, local dimensions, location, ticket links, stable comments, bilingual pages and draft exclusion.",
   );
 } finally {
   for (const path of written.reverse()) unlinkSync(path);

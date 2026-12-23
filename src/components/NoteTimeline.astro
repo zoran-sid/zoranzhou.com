@@ -6,13 +6,12 @@ import { groupNotes } from "../lib/note-timeline";
 import { getTickets } from "../lib/tickets";
 import { linkedNote } from "../lib/ticket-model";
 import NoteEntry from "./NoteEntry.astro";
-import "../styles/notes.css";
 interface Props {
   entries: WritingEntry[];
   locale: Locale;
-  compact?: boolean;
+  title: string;
 }
-const { entries, locale, compact = false } = Astro.props;
+const { entries, locale, title } = Astro.props;
 const groups = groupNotes(entries, locale);
 const [tickets, notes] = await Promise.all([
   getTickets(),
@@ -25,44 +24,44 @@ const associated = tickets.map((ticket) => ({
 const zh = locale === "zh-CN";
 ---
 
-<div
-  class:list={["note-timeline", { "note-timeline--compact": compact }]}
-  data-note-timeline
->
-  {
-    groups.map((group, index) => (
-      <section
-        class="note-timeline__month"
-        aria-label={`${group.year} ${group.label}`}
-      >
-        {!compact && (
-          <>
-            {groups[index - 1]?.year !== group.year && (
+<div class="note-timeline" data-note-timeline>
+  <div data-note-stream>
+    {
+      groups.map((group, index) => (
+        <>
+          {groups[index - 1]?.year !== group.year && (
+            <header class="note-timeline__heading" data-note-year={group.year}>
+              {index === 0 && <h1>{title}</h1>}
               <h2 class="note-timeline__year">{group.year}</h2>
-            )}
-            <h3 class="note-timeline__month-label">{group.label}</h3>
-          </>
-        )}
-        <ol class="note-timeline__entries" role="list">
-          {group.entries.map((entry) => (
-            <li>
-              <NoteEntry
-                entry={entry}
-                locale={locale}
-                compact={compact}
-                tickets={associated
-                  .filter(
-                    (item) =>
-                      entry.collection === "blog" && item.note?.id === entry.id,
-                  )
-                  .map((item) => item.ticket)}
-              />
-            </li>
-          ))}
-        </ol>
-      </section>
-    ))
-  }
+            </header>
+          )}
+          <section class="note-day" data-note-day={group.key}>
+            <h3 class="note-day__date">
+              <time datetime={group.key}>
+                <strong>{group.day}</strong>
+                <span>{zh ? `${Number(group.month)} 月` : group.label}</span>
+                <small>{group.weekday}</small>
+              </time>
+            </h3>
+            <div data-note-entries>
+              {group.entries.map((entry) => (
+                <NoteEntry
+                  entry={entry}
+                  locale={locale}
+                  tickets={associated
+                    .filter(
+                      ({ note }) =>
+                        entry.collection === "blog" && note?.id === entry.id,
+                    )
+                    .map(({ ticket }) => ticket)}
+                />
+              ))}
+            </div>
+          </section>
+        </>
+      ))
+    }
+  </div>
   <dialog
     class="note-viewer"
     data-note-viewer

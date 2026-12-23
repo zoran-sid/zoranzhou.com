@@ -23,7 +23,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import sharp from "sharp";
 
-export const formats = ["note", "guide", "essay"];
+export const formats = ["note", "guide", "essay", "travel"];
 export function unpack(raw) {
   const match = raw
     .replace(/^\uFEFF/, "")
@@ -64,7 +64,7 @@ export function inspect(data, body) {
   if (typeof data.title !== "string" || !data.title.trim())
     errors.push("缺少标题。");
   if (!formats.includes(data.format))
-    errors.push("format 必须为 note、guide 或 essay。");
+    errors.push("format 必须为 note、guide、essay 或 travel。");
   if (!["zh-CN", "en"].includes(data.lang))
     errors.push("lang 必须为 zh-CN 或 en。");
   if (Number.isNaN(new Date(data.date).valueOf()))

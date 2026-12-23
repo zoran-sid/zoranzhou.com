@@ -50,6 +50,8 @@
   right: max(1.5rem, calc((100vw - 1280px) / 2));
   top: calc(100% - 0.5rem);
   width: min(27rem, calc(100vw - 3rem));
+  max-height: calc(100dvh - 7rem);
+  overflow-y: auto;
   display: grid;
   grid-template-columns: 1fr;
   gap: 1.25rem;

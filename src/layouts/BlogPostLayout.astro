@@ -17,20 +17,21 @@ import {
   hasReadableBody,
   writingCategory,
   writingFormat,
+  writingSection,
   formatLabel,
 } from "../lib/content-policy";
 type ContentCollection = "blog" | "essays" | "research" | "projects" | "photos";
 interface Props {
   entry: CollectionEntry<ContentCollection>;
-  variant?: "article" | "itinerary";
 }
-const { entry, variant = "article" } = Astro.props;
-const itinerary = variant === "itinerary";
+const { entry } = Astro.props;
+const section = writingSection(entry);
+const itinerary = section === "travel";
 const { Content, headings } = await entry.render();
 const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const t = getTranslations(locale);
 const c = editorial(locale);
-const isNote = writingFormat(entry) === "note";
+const isNote = section === "note";
 const notesForTickets = isNote ? await getCollection("blog") : [];
 const noteTickets =
   isNote && entry.collection === "blog"
@@ -48,7 +49,9 @@ const noteCover =
 const tocItems = (isNote || itinerary ? [] : headings).filter(
   (h) => h.depth === 2 || h.depth === 3,
 );
-const allWriting = await getWriting(locale);
+const allWriting = (await getWriting(locale)).filter(
+  (candidate) => writingSection(candidate) === section,
+);
 const sameCategory = (candidate: (typeof allWriting)[number]) =>
   writingCategory(candidate) === writingCategory(entry);
 const related = allWriting
@@ -77,6 +80,7 @@ const allInCollection = (
     (candidate) =>
       isPublished(candidate) &&
       candidate.data.lang === locale &&
+      writingSection(candidate) === section &&
       hasReadableBody(candidate),
   )
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
@@ -85,7 +89,6 @@ const index = allInCollection.findIndex(
 );
 const older = index >= 0 ? allInCollection[index + 1] : undefined;
 const newer = index > 0 ? allInCollection[index - 1] : undefined;
-// All writing shares one index; the format label in the metadata names its type.
 const labels = {
   blog: c.writing,
   essays: c.writing,
@@ -98,7 +101,13 @@ const collectionPath =
     ? "/projects"
     : entry.collection === "photos"
       ? "/photos"
-      : "/blog";
+      : itinerary
+        ? "/travel"
+        : isNote
+          ? "/blog/formats/note"
+          : "/blog";
+const sectionLabel =
+  itinerary || isNote ? formatLabel(entry, locale) : labels[entry.collection];
 const jsonld = {
   "@context": "https://schema.org",
   "@graph": [
@@ -127,7 +136,7 @@ const jsonld = {
         {
           "@type": "ListItem",
           position: 2,
-          name: labels[entry.collection],
+          name: sectionLabel,
           item: new URL(localizePath(collectionPath, locale), Astro.site).href,
         },
         { "@type": "ListItem", position: 3, name: entry.data.title },
@@ -147,6 +156,7 @@ const toc = tocItems.map((h) => {
   description={entry.data.description}
   ogImage={entry.data.cover?.src}
   article
+  navigationSection={itinerary ? "travel" : isNote ? "notes" : undefined}
   jsonld={jsonld}
 >
   {Astro.slots.has("pre-content") && <slot name="pre-content" />}
@@ -166,9 +176,7 @@ const toc = tocItems.map((h) => {
         >
           <a href={localizePath("/", locale)}>ZORAN ZHOU</a><span
             aria-hidden="true">/</span
-          ><a href={localizePath(collectionPath, locale)}
-            >{labels[entry.collection]}</a
-          >
+          ><a href={localizePath(collectionPath, locale)}>{sectionLabel}</a>
         </nav>
         <h1 class="article-title">{entry.data.title}</h1>
         {
@@ -401,7 +409,14 @@ const toc = tocItems.map((h) => {
         }
         <a class="text-link" href={localizePath(collectionPath, locale)}
           ><ArrowIcon direction="left" />
-          {entry.collection === "projects" ? c.work : c.backWriting}</a
+          {
+            itinerary ||
+            isNote ||
+            entry.collection === "projects" ||
+            entry.collection === "photos"
+              ? sectionLabel
+              : c.backWriting
+          }</a
         >
       </footer>
       {

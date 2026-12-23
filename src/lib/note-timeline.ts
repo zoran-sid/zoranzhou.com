@@ -24,30 +24,48 @@ export function groupNotes<T extends { data: { date: Date } }>(
   entries: T[],
   locale: Locale,
 ) {
-  const groups: { year: string; month: string; label: string; entries: T[] }[] =
-    [];
+  type Day = {
+    key: string;
+    year: string;
+    month: string;
+    day: string;
+    label: string;
+    weekday: string;
+    entries: T[];
+  };
+  const groups: Day[] = [];
+  const calendar = new Intl.DateTimeFormat("en-CA", {
+    timeZone: noteTimeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const language = locale === "zh-CN" ? "zh-CN" : "en-GB";
+  const weekday = new Intl.DateTimeFormat(language, {
+    timeZone: noteTimeZone,
+    weekday: "long",
+  });
+  const monthName = new Intl.DateTimeFormat(language, {
+    timeZone: noteTimeZone,
+    month: "long",
+  });
   for (const entry of [...entries].sort(
     (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
   )) {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: noteTimeZone,
-      year: "numeric",
-      month: "2-digit",
-    }).formatToParts(entry.data.date);
-    const year = parts.find((part) => part.type === "year")!.value;
-    const month = parts.find((part) => part.type === "month")!.value;
+    const { date } = entry.data;
+    const { year, month, day } = Object.fromEntries(
+      calendar.formatToParts(date).map(({ type, value }) => [type, value]),
+    );
+    const key = `${year}-${month}-${day}`;
     let group = groups.at(-1);
-    if (!group || group.year !== year || group.month !== month) {
+    if (!group || group.key !== key) {
       group = {
+        key,
         year,
         month,
-        label: entry.data.date.toLocaleDateString(
-          locale === "zh-CN" ? "zh-CN" : "en-GB",
-          {
-            timeZone: noteTimeZone,
-            month: "long",
-          },
-        ),
+        day,
+        label: monthName.format(date),
+        weekday: weekday.format(date),
         entries: [],
       };
       groups.push(group);

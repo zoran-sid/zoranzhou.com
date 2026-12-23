@@ -106,9 +106,27 @@ for (const locale of ["zh-CN", "en"]) {
     "OpenWrt is not a homepage selection",
   );
   assert.ok(
-    home.includes('id="notes-heading"') && home.includes(`/${locale}/blog/formats/note`),
-    "Homepage introduces Notes with a working archive link",
+    !home.includes('id="notes-heading"') && !home.includes("data-note-entry") &&
+      home.includes(`href="/${locale}/blog/formats/note"`),
+    "Notes stay in navigation, outside the home layout",
   );
+  const picks = selected.slice(0, selected.indexOf("</section>"));
+  assert.equal((picks.match(/<p\b/g) ?? []).length, 1);
+  assert.ok(home.includes(`href="/${locale}/travel"`));
+  assert.ok(!home.includes('class="hero-actions"'));
+  const guide = htmlAt(`${locale}/travel`);
+  assert.ok(guide.includes('href="/zh-CN/blog/taiwan-seven-days-2026"'));
+  const notes = htmlAt(`${locale}/blog/formats/note`);
+  assert.equal((notes.match(/<h1\b/g) ?? []).length, 1);
+  assert.ok(!notes.includes('taiwan-seven-days-2026'));
+  assert.ok(!htmlAt(`${locale}/blog/formats/essay`).includes("taiwan-seven-days-2026"));
+  if (locale === "zh-CN") {
+    assert.equal((guide.match(/<details\b[^>]*class="day"/g) ?? []).length, 8);
+    assert.ok(guide.includes("沿途住宿") && guide.includes("城际交通"));
+    assert.ok(home.includes("贡嘎雪山与苹果园") && home.includes("搭建个人博客"));
+    assert.ok(!home.includes("taiwan-seven-days-2026"));
+    assert.match(htmlAt("zh-CN/blog/taiwan-seven-days-2026"), /data-reading-format="travel"/);
+  }
   assert.ok(!home.includes('href="#"'));
   assert.ok(!home.includes("maplibre-gl.css"));
   assert.ok(home.includes('id="library"') && home.includes('id="running"'));
@@ -179,7 +197,7 @@ for (const locale of ["zh-CN", "en"]) {
   assert.ok(subscription.includes('href="https://blogtrottr.com/"'));
   assert.ok(subscription.includes("data-copy-feed"));
   assert.ok(
-    (selected.match(/<time\b/g) ?? []).length === 3,
+    (picks.match(/<time\b/g) ?? []).length === 3,
     "Selected writing retains publication dates",
   );
   const index = JSON.parse(

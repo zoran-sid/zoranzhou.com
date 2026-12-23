@@ -3,7 +3,7 @@ const zh = {
   identity: "网络与安全工程师 · 个人手记",
   headline: ["在系统中求解，", "在世界里观察。"],
   intro:
-    "我是 Zoran，网络与安全工程师。记录安全研究与动手构建，也记录阅读、摄影和行走中的见闻。",
+    "我做网络与安全方面的工作，在这里分享技术实践和研究笔记。\n闲下来喜欢跑步、读书，出门时常带着相机。",
   start: "从精选文章读起",
   about: "关于我",
   writing: "文章",
@@ -86,7 +86,7 @@ const en: EditorialCopy = {
   identity: "NETWORK & SECURITY · PERSONAL NOTES",
   headline: ["Thinking in systems.", "Seeing the world."],
   intro:
-    "I'm Zoran, a network and security engineer. Notes on secure systems, things I build, and what I find through books, photographs and time outside.",
+    "I work in networking and security. This is where I share what I build and learn.\nI also run, read and take my camera along when I go out.",
   start: "Start with selected writing",
   about: "About",
   writing: "Writing",

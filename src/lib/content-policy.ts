@@ -16,10 +16,19 @@ export interface ContentRecord {
     status?: string;
   };
 }
-export const WRITING_FORMATS = ["note", "guide", "research", "essay"] as const;
-export type WritingFormat = (typeof WRITING_FORMATS)[number];
-/** Long-form formats share the writing index; notes keep their own timeline. */
 export const ARTICLE_FORMATS = ["guide", "research", "essay"] as const;
+export const WRITING_FORMATS = ["note", ...ARTICLE_FORMATS, "travel"] as const;
+export type WritingFormat = (typeof WRITING_FORMATS)[number];
+
+// Daily notes and travel itineraries have their own reading order and indexes.
+export function writingSection(entry: ContentRecord) {
+  const format = writingFormat(entry);
+  return format === "note" || format === "travel" ? format : "writing";
+}
+export function isArticle(entry: ContentRecord) {
+  return writingSection(entry) === "writing";
+}
+
 export function isPublicData(data: ContentRecord["data"]): boolean {
   return (
     !data.draft &&
@@ -63,6 +72,7 @@ export function writingCategory(entry: ContentRecord): WritingCategory {
     return "research";
   if (
     entry.collection === "essays" ||
+    entry.data.format === "travel" ||
     entry.data.tags?.some((tag) =>
       /^(life|travel|reading review|生活|旅行|书评)$/i.test(tag),
     )
@@ -82,11 +92,18 @@ export function writingFormat(entry: ContentRecord): WritingFormat {
 const FORMAT_LABELS: Record<"zh-CN" | "en", Record<WritingFormat, string>> = {
   "zh-CN": {
     note: "随记",
+    travel: "旅行攻略",
     guide: "技术指南",
     research: "研究分析",
     essay: "随笔",
   },
-  en: { note: "Notes", guide: "Guides", research: "Research", essay: "Essays" },
+  en: {
+    note: "Notes",
+    travel: "Travel guides",
+    guide: "Guides",
+    research: "Research",
+    essay: "Essays",
+  },
 };
 export function writingFormatLabel(format: WritingFormat, locale: string) {
   return FORMAT_LABELS[locale === "zh-CN" ? "zh-CN" : "en"][format];
