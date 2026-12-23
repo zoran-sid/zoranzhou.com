@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { googleRoute, googlePlace } from "../src/lib/taiwan-maps";
+import { taiwanActual } from "../src/data/taiwan-actual-trip";
 import { taiwanPlans } from "../src/data/taiwan-trip";
 import { taiwanFood } from "../src/data/taiwan-food";
 
@@ -234,17 +235,22 @@ test("east alternative preserves museum/workshop day and gates Blue train/airpor
   }
 });
 
-test("article ends at interactive planner; no duplicate itinerary below D8", () => {
+test("article leads with the interactive planner and keeps background notes below it", () => {
   const article = readFileSync(
     new URL("../src/content/blog/taiwan-seven-days-2026.mdx", import.meta.url),
     "utf8",
   );
-  assert.ok(article.trimEnd().endsWith("<TaiwanTripPlanner />"));
+  const planner = article.indexOf("<TaiwanTripPlanner />");
+  assert.ok(planner > 0);
+  assert.ok(planner < article.indexOf("这次住过的酒店"));
+  assert.ok(planner < article.indexOf("行前联票参考"));
+  assert.doesNotMatch(article, /现金怎么带|现金预算/);
   assert.doesNotMatch(article, /八天怎么走，先把重点留住|## D[1-8]/);
   const component = readFileSync(
     new URL("../src/components/TaiwanTripPlanner.astro", import.meta.url),
     "utf8",
   );
+  assert.match(component, /leg.at === stop.mapQuery[\s\S]+data-stop-guide/);
   assert.ok(
     component.indexOf("data-shared-budget") <
       component.indexOf('class="tw-map-column"'),
@@ -348,7 +354,7 @@ test("daily Google routes preserve waypoint order and keep transfers addressable
       p.get("destination"),
     ];
   }
-  for (const plan of taiwanPlans) {
+  for (const plan of [taiwanActual, ...taiwanPlans]) {
     for (const d of plan.days) {
       const url = new URL(d.previewUrl);
       assert.equal(url.searchParams.get("api"), "1");
@@ -386,5 +392,50 @@ test("daily Google routes preserve waypoint order and keep transfers addressable
       "旗津輪渡站 高雄市",
       "鼓山輪渡站 高雄市",
     ]);
+  }
+});
+
+test("actual trip retains the eight confirmed days and keeps archive options out of its mapped stops", () => {
+  const { days } = taiwanActual;
+  assert.deepEqual(
+    days.map((day) => day.date),
+    ["12/10", "12/11", "12/12", "12/13", "12/14", "12/15", "12/16", "12/17"],
+  );
+  for (const [id, pattern] of [
+    [2, /总统府.*中正纪念堂.*鼎泰丰.*中正纪念堂.*竹村.*金猪食堂/],
+    [3, /霞海城隍庙.*小白宫.*前清英国领事官邸.*南丰天玥泉/],
+    [4, /慈諴宫.*故宫博物院.*郭元益.*西门町/],
+    [5, /高铁台北站.*道达旅店.*安平树屋.*安平古堡.*文章牛肉汤.*林百货/],
+    [6, /奇美博物馆.*渔光岛.*鱼金台湾鲜鱼汤/],
+    [7, /台铁台南站.*台铁鼓山站.*高雄真爱馆.*旗后灯塔.*永心浮岛.*六合夜市/],
+    [8, /高雄真爱馆.*高雄国际机场/],
+  ] as const) {
+    assert.match(days[id - 1].stops.map((s) => s.name).join(" / "), pattern);
+  }
+  assert.doesNotMatch(
+    days.flatMap((day) => day.stops.map((stop) => stop.name)).join(" "),
+    /盐埕天后宫|八里|龙虎塔|惠安公园|虎林|小潘|Bar TCRC/,
+  );
+  const harbor = days[6];
+  assert.match(
+    harbor.stops.find((s) => s.name === "旗津海边")!.detail,
+    /码头名称待核对/,
+  );
+  assert.doesNotMatch(
+    new URL(harbor.previewUrl).searchParams.get("waypoints") ?? "",
+    /棧貳庫|輪渡站/,
+  );
+  assert.match(text(harbor.legs), /C18 鼓山 → C12 驳二大义/);
+});
+
+test("each actual route or reference appears beside a stop from the same day", () => {
+  for (const day of taiwanActual.days) {
+    const points = new Set(day.stops.map((stop) => stop.mapQuery));
+    for (const leg of day.legs) {
+      assert.ok(
+        points.has(leg.at),
+        `D${day.id}: ${leg.label} is missing a matching stop`,
+      );
+    }
   }
 });
