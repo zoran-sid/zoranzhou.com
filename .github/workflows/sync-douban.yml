@@ -1,0 +1,53 @@
+name: 同步豆瓣影视
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sync-douban
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-fund --no-audit
+      - run: npm run media:update
+      - name: 检查原有条目和封面
+        run: |
+          python3 - <<'PY'
+          import json, re, subprocess
+          from pathlib import Path
+          def original(path):
+              return subprocess.check_output(["git", "show", "HEAD:" + str(path)], text=True)
+          media = Path("src/content/media.md")
+          before, after = original(media), media.read_text()
+          def ids(text):
+              return set(re.findall(r"^\|\s*douban:(\d+)\s*\|", text, re.M))
+          if not ids(after) or ids(before) - ids(after) or before.split("## tv", 1)[1] != after.split("## tv", 1)[1]:
+              raise SystemExit("原有记录缺失或影视之外的内容变化，请检查")
+          manifest = Path("src/data/media-covers.json")
+          if json.loads(original(manifest)).keys() - json.loads(manifest.read_text()).keys():
+              raise SystemExit("原有封面索引缺失")
+          PY
+          git add -- src/content/media.md src/data/media-covers.json public/media/covers
+          git diff --cached --quiet && exit 0
+          npm run test:media-update
+          npm run test:media-list
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "同步豆瓣影视与本地封面"
+      - name: 有变化时推送
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            git -c credential.helper='!gh auth git-credential' push origin HEAD:main
+          fi
