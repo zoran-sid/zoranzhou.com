@@ -35,42 +35,44 @@ const description = zh
     {
       tickets.length > 0 ? (
         <>
-          <div class="ticket-tools">
-            <div
-              class="ticket-filters"
-              role="group"
-              aria-label={zh ? "按票根类型筛选" : "Filter by ticket type"}
-              hidden
-            >
-              <button
-                type="button"
-                data-ticket-filter="all"
-                aria-pressed="true"
+          {types.length > 1 && (
+            <div class="ticket-tools">
+              <div
+                class="ticket-filters"
+                role="group"
+                aria-label={zh ? "按票根类型筛选" : "Filter by ticket type"}
+                hidden
               >
-                {zh ? "全部" : "All"}
-              </button>
-              {types.map((type) => (
                 <button
                   type="button"
-                  data-ticket-filter={type}
-                  aria-pressed="false"
+                  data-ticket-filter="all"
+                  aria-pressed="true"
                 >
-                  {ticketTypeLabels[locale][type]}
+                  {zh ? "全部" : "All"}
                 </button>
-              ))}
+                {types.map((type) => (
+                  <button
+                    type="button"
+                    data-ticket-filter={type}
+                    aria-pressed="false"
+                  >
+                    {ticketTypeLabels[locale][type]}
+                  </button>
+                ))}
+              </div>
+              <p
+                class="ticket-count"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                data-ticket-count
+              >
+                {zh
+                  ? `${tickets.length} 张票根 · 按日期由近到远`
+                  : `${tickets.length} tickets · newest first`}
+              </p>
             </div>
-            <p
-              class="ticket-count"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              data-ticket-count
-            >
-              {zh
-                ? `${tickets.length} 张票根 · 按日期由近到远`
-                : `${tickets.length} tickets · newest first`}
-            </p>
-          </div>
+          )}
           <ul class="ticket-grid" role="list">
             {tickets.map((ticket) => (
               <li data-ticket-item={ticket.data.type}>

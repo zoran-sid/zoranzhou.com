@@ -1,0 +1,383 @@
+/* A single movie gets the open, two-column layout. Larger collections, the
+   Life shelf and links from Notes keep the original responsive ticket grid. */
+.ticket-collection .page-intro {
+  padding-block: 2rem 1rem;
+}
+.ticket-collection [data-ticket-item="movie"]:only-child {
+  grid-column: 1 / -1;
+}
+.movie-ticket {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.4rem clamp(2rem, 6vw, 5.5rem);
+  max-width: 24rem;
+}
+.ticket-collection li:only-child > .movie-ticket {
+  max-width: 48rem;
+  margin-inline: auto;
+  justify-content: center;
+}
+.movie-ticket .ticket-card {
+  height: auto;
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 19rem;
+}
+.ticket-collection li:only-child .movie-ticket--feature .ticket-card {
+  max-width: 22rem;
+}
+.cinema-caption {
+  flex: 1 1 16rem;
+  max-width: 22rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cinema-caption__type,
+.cinema-caption__links,
+.cinema-caption__links button,
+.cinema-caption__rating {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 0.9375rem/1.5 var(--font-ui);
+}
+.cinema-caption__type {
+  color: #1a6257;
+}
+.dark .cinema-caption__type {
+  color: #8bc7ba;
+}
+.cinema-caption__type svg,
+.cinema-caption__links svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.cinema-caption__type time {
+  margin-left: 0.4rem;
+  font: 0.8125rem var(--font-mono);
+  color: var(--muted);
+}
+.cinema-caption h2 {
+  margin: 0.85rem 0 0.25rem;
+  font: 400 clamp(2.4rem, 5vw, 3.75rem)/1.15 var(--font-display);
+  letter-spacing: -0.025em;
+}
+.cinema-caption__name {
+  font: 400 1.75rem/1.45 var(--font-title);
+  letter-spacing: 0.1em;
+}
+.cinema-caption__rating {
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.cinema-caption__rating span {
+  font:
+    1.15rem/1 system-ui,
+    sans-serif;
+  letter-spacing: 0.13em;
+  color: #a25a32;
+}
+.dark .cinema-caption__rating span {
+  color: #edb083;
+}
+.cinema-caption__story {
+  margin: 0.75rem 0 0;
+}
+.cinema-caption__links {
+  margin-top: 1.25rem;
+  gap: 0.2rem 1.4rem;
+  flex-wrap: wrap;
+  color: var(--accent);
+}
+.cinema-caption__links :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.cinema-caption :is(a, button):hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+/* In a multi-ticket grid the name is on the ticket. Keep the rating,
+   story and controls together below it. */
+.ticket-collection
+  li:not(:only-child)
+  .cinema-caption
+  :is(h2, .cinema-caption__type, .cinema-caption__name) {
+  display: none;
+}
+.ticket-collection li:not(:only-child) .cinema-caption__rating {
+  margin-top: 0;
+}
+@media (max-width: 700px) {
+  .cinema-caption :is(h2, .cinema-caption__type, .cinema-caption__name) {
+    display: none;
+  }
+  .cinema-caption__rating {
+    margin-top: 0;
+  }
+  .cinema-caption__links {
+    margin-top: 0.5rem;
+  }
+}
+
+/* A paper edge can grow for unusually long titles and enlarged text.
+   Its perforations always follow the tear line, 23cqi above the bottom. */
+.movie-ticket .ticket-cover {
+  aspect-ratio: auto;
+}
+.ticket-cover.cinema {
+  --stock: #f8f0dd;
+  --ink: #292321;
+  --accent: #992f22;
+  --stub-height: 23cqi;
+  border-radius: 7px;
+  filter: drop-shadow(0 2px 3px #39261612) drop-shadow(0 10px 16px #3926161f);
+}
+.dark .ticket-cover.cinema {
+  --stock: #e4dac6;
+  filter: brightness(0.91) drop-shadow(0 12px 16px #0006);
+}
+.cinema__front,
+.cinema__back {
+  display: flex;
+  flex-direction: column;
+  min-height: 150cqi;
+  padding-inline: 5.5cqi;
+  border-radius: inherit;
+  position: relative;
+  background:
+    linear-gradient(108deg, #ffffff36, transparent 55%, #34241209), var(--stock);
+  --cut: calc(100% - var(--stub-height));
+  --edges:
+    radial-gradient(circle at left var(--cut), transparent 2.8cqi, #000 3cqi)
+      left/51% 100% no-repeat,
+    radial-gradient(circle at right var(--cut), transparent 2.8cqi, #000 3cqi)
+      right/51% 100% no-repeat;
+  -webkit-mask: var(--edges);
+  mask: var(--edges);
+}
+.cinema__front::after,
+.cinema__back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.16;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='154' height='154'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath filter='url(%23p)' d='M0 0h154v154H0z'/%3E%3C/svg%3E");
+}
+.cinema__issuer,
+.cinema__stub,
+.cinema__facts,
+.cinema__rows div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2.5cqi;
+}
+.cinema__issuer {
+  min-height: 16cqi;
+  padding-block: 2cqi;
+  font: 400 6cqi/1.15 var(--font-title);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.cinema__issuer svg {
+  width: 9cqi;
+  flex: none;
+  color: var(--accent);
+}
+.cinema__issuer b {
+  margin-left: auto;
+  flex: none;
+  font: 600 max(0.6875rem, 3.45cqi)/1.3 var(--font-mono);
+  letter-spacing: 0.09em;
+}
+.cinema__frame {
+  display: grid;
+  grid-template-columns: 67cqi 1fr;
+  border-block: 1px solid;
+}
+.cinema__strip {
+  position: relative;
+  background: var(--ink);
+  padding-inline: 4.5cqi;
+}
+.cinema__strip img {
+  position: absolute;
+  inset: 0 4.5cqi;
+  width: 58cqi;
+  height: 100%;
+  object-fit: contain;
+}
+.cinema__strip::before,
+.cinema__strip::after {
+  content: "";
+  position: absolute;
+  width: 2.3cqi;
+  inset-block: 1cqi;
+  background: repeating-linear-gradient(
+    var(--stock) 0 2.6cqi,
+    transparent 2.6cqi 5.45cqi
+  );
+}
+.cinema__strip::before {
+  left: 1.1cqi;
+}
+.cinema__strip::after {
+  right: 1.1cqi;
+}
+/* Independent tracks keep the stamp out of the title. Stacking upright
+   glyphs avoids Safari's vertical line-box clipping and trailing tracking. */
+.cinema__spine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 13cqi minmax(45cqi, auto) 28cqi;
+  place-items: center;
+  min-width: 0;
+}
+.cinema__mark {
+  width: 8cqi;
+}
+.cinema__spine .ticket-icon {
+  width: 10cqi;
+  height: auto;
+}
+.cinema__vertical {
+  display: grid;
+  justify-items: center;
+  gap: 0.21em;
+  font: 600 min(8.5cqi, calc(31cqi / var(--glyphs)))/1.16
+    var(--font-display-cjk);
+  letter-spacing: 0;
+  margin: 0;
+}
+.cinema-stamp {
+  width: 26cqi;
+  max-width: none;
+  height: auto;
+  color: var(--accent);
+  transform: rotate(-13deg);
+}
+.cinema__front:has(.cinema__horizontal) .cinema__spine {
+  grid-template-rows: 12cqi minmax(22cqi, auto) 28cqi;
+}
+.cinema__horizontal {
+  font: 400 5.8cqi/1.28 var(--font-title);
+  margin: 3cqi 0 0;
+  overflow-wrap: anywhere;
+}
+.cinema__facts {
+  flex: 1 0 auto;
+  flex-wrap: wrap;
+  margin: 0;
+  padding-block: 3.5cqi;
+  min-height: 23cqi;
+  font: 600 4.3cqi/1.25 var(--font-mono);
+  letter-spacing: -0.035em;
+}
+.cinema__facts dt,
+.cinema__rows dt {
+  font: 400 max(0.6875rem, 3.65cqi)/1.3 var(--font-ui);
+  color: var(--soft-ink);
+  letter-spacing: 0.04em;
+}
+.cinema__facts dd {
+  margin: 1.6cqi 0 0;
+}
+.cinema__facts div,
+.cinema__rows dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cinema__stub {
+  flex: none;
+  border-top: 1.5px dashed var(--rule);
+  height: var(--stub-height);
+  font: 400 4.1cqi/1.2 var(--font-ui);
+}
+.cinema__barcode {
+  width: 48cqi;
+  height: 10cqi;
+  background: repeating-linear-gradient(
+    90deg,
+    currentColor 0 1px,
+    transparent 1px 3px,
+    currentColor 3px 6px,
+    transparent 6px 7px,
+    currentColor 7px 9px,
+    transparent 9px 11px,
+    currentColor 11px 12px,
+    transparent 12px 14px,
+    currentColor 14px 18px,
+    transparent 18px 21px,
+    currentColor 21px 22px,
+    transparent 22px 23px,
+    currentColor 23px 25px,
+    transparent 25px 29px
+  );
+}
+.cinema__number {
+  color: var(--accent);
+  font: 600 5.5cqi/1 var(--font-mono);
+  letter-spacing: 0.065em;
+}
+.cinema__number i {
+  font: 400 5.5cqi var(--font-title);
+}
+.cinema__back .cinema__issuer {
+  border-bottom: 1px solid var(--rule);
+}
+.cinema__print {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 4cqi;
+}
+.cinema__print > svg:first-child {
+  width: 68%;
+}
+.cinema__print .cinema-stamp {
+  width: 30%;
+}
+.cinema__rows {
+  flex: 1 0 auto;
+  display: grid;
+  align-content: center;
+  margin: 0;
+  padding-bottom: 4cqi;
+}
+.cinema__rows div {
+  padding-block: 2.2cqi;
+  border-bottom: 1px solid var(--rule);
+}
+.cinema__rows dt {
+  flex: none;
+}
+.cinema__rows dd {
+  margin: 0;
+  text-align: end;
+  font: 500 4.15cqi/1.28 var(--font-ui);
+}
+.cinema__back .cinema__stub i {
+  font: 400 9cqi/1 var(--font-display);
+  color: var(--accent);
+  letter-spacing: -0.045em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cinema__back:not([hidden]) {
+    animation: show-ticket-back 0.28s ease-out;
+  }
+  @keyframes show-ticket-back {
+    from {
+      transform: perspective(60rem) rotateY(55deg);
+    }
+    to {
+      transform: perspective(60rem) rotateY(0);
+    }
+  }
+}

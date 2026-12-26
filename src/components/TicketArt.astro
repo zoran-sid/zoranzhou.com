@@ -1,7 +1,7 @@
 ---
 import type { TicketType } from "../lib/ticket-model";
 interface Props {
-  /** Every type except movie, which uses the wallet pass instead. */
+  /** Movie posters and wallet passes are rendered by MovieTicket. */
   type: Exclude<TicketType, "movie">;
   /** Unique per card so gradient ids never collide on a page of tickets. */
   uid: string;

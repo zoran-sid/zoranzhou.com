@@ -1,0 +1,366 @@
+---
+import type { CollectionEntry } from "astro:content";
+import type { Locale } from "../i18n/utils";
+import { displayTicketDate, ticketTypeLabels } from "../lib/ticket-model";
+import { ticketFields } from "../lib/ticket-fields";
+import { ticketFilm } from "../lib/ticket-catalogue";
+import { filmNumber } from "../lib/tickets";
+import { notePreview } from "../lib/note-preview";
+import { entryPath } from "../lib/writing-entry";
+import TicketIcon from "./TicketIcon.astro";
+import CinemaStamp from "./CinemaStamp.astro";
+import "../styles/ticket-covers.css";
+import "../styles/movie-ticket.css";
+
+interface Props {
+  ticket: CollectionEntry<"tickets">;
+  locale: Locale;
+  heading?: "h2" | "h3";
+}
+const { ticket, locale, heading: Heading = "h2" } = Astro.props;
+const { title, date, type, details, location, lang } = ticket.data;
+const zh = locale === "zh-CN";
+const day = date.toISOString().slice(0, 10);
+const typeLabel = ticketTypeLabels[locale].movie;
+const fields = ticketFields("movie", details, locale);
+const film = ticketFilm(title);
+const spine = lang === "zh-CN" ? film?.spine : undefined;
+const number = film && (await filmNumber(lang, ticket.slug));
+const featured = Boolean(film && Heading === "h2");
+const story = featured ? notePreview(ticket.body, 90).text : "";
+const longDate = displayTicketDate(date, locale);
+const label = (key: string) => fields.find((field) => field.key === key);
+
+const cinema = label("cinema");
+const showtime = label("startTime");
+const passFacts = [label("auditorium"), label("seat")].filter(
+  (field) => field !== undefined,
+);
+const facts = [showtime, ...passFacts].filter((field) => field !== undefined);
+const backFacts = fields.filter(({ key }) =>
+  ["cinema", "startTime", "endTime", "auditorium", "seat"].includes(key),
+);
+const [, month, dayOfMonth] = day.split("-").map(Number);
+const shortDate = zh
+  ? `${month}月${dayOfMonth}日`
+  : date.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+---
+
+<div class:list={["movie-ticket", { "movie-ticket--feature": featured }]}>
+  <a
+    class="ticket-card"
+    href={entryPath(ticket)}
+    data-type="movie"
+    aria-label={zh
+      ? `查看票根，${title}，${longDate}`
+      : `View ticket, ${title}, ${longDate}`}
+  >
+    <div class="ticket-cover ticket-pass" data-type={type}>
+      <div class="ticket-pass__card">
+        <header class="ticket-pass__issuer">
+          <span class="ticket-pass__badge">
+            <TicketIcon type={type} />
+          </span>
+          <span
+            class="ticket-pass__issuer-name"
+            lang={cinema ? lang : undefined}
+          >
+            {cinema?.value ?? typeLabel}
+          </span>
+          <span class="ticket-pass__type">
+            {cinema ? `${typeLabel} · ` : ""}
+            {day.slice(0, 4)}
+          </span>
+        </header>
+        <div>
+          <p class="ticket-pass__label">{zh ? "影片" : "Film"}</p>
+          <Heading
+            lang={lang}
+            class:list={{ "ticket-pass__long": Array.from(title).length > 30 }}
+            >{title}</Heading
+          >
+        </div>
+        <dl class="ticket-pass__facts">
+          {
+            passFacts.map((field) => (
+              <div>
+                <dt>{field.label}</dt>
+                <dd lang={lang}>{field.value}</dd>
+              </div>
+            ))
+          }
+          <div>
+            <dt>
+              {
+                showtime
+                  ? zh
+                    ? "观影时间"
+                    : "Showtime"
+                  : zh
+                    ? "观影日期"
+                    : "Date"
+              }
+            </dt>
+            <dd>
+              <time datetime={day} aria-label={displayTicketDate(date, locale)}>
+                {shortDate}
+              </time>
+              {showtime && <span>{showtime.value}</span>}
+            </dd>
+          </div>
+        </dl>
+        {
+          location && (
+            <p class="ticket-pass__location" lang={lang}>
+              {location}
+            </p>
+          )
+        }
+        <footer class="ticket-pass__foot">
+          {
+            lang !== locale && (
+              <span class="ticket-pass__lang">
+                {lang === "zh-CN" ? "中文" : "English"}
+              </span>
+            )
+          }
+          <span class="ticket-pass__open">
+            {zh ? "查看票根" : "View ticket"}
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path d="M4 12h15m-6-6 6 6-6 6"></path>
+            </svg>
+          </span>
+        </footer>
+      </div>
+    </div>
+    {
+      film && (
+        <div class="ticket-cover cinema" hidden>
+          <div class="cinema__front">
+            <header class="cinema__issuer">
+              <svg viewBox="0 0 40 27" aria-hidden="true">
+                <ellipse
+                  cx="20"
+                  cy="13.5"
+                  rx="19"
+                  ry="12.5"
+                  fill="currentColor"
+                />
+                <path
+                  d="M2 13.5Q20 13.5 20 1Q20 13.5 38 13.5Q20 13.5 20 26Q20 13.5 2 13.5"
+                  fill="var(--stock)"
+                />
+              </svg>
+              <span>{cinema?.value || typeLabel}</span>
+              <b lang="en">ADMIT ONE</b>
+            </header>
+            <div class="cinema__frame">
+              <div class="cinema__strip">
+                <img
+                  src={film.poster}
+                  alt=""
+                  data-film-poster
+                  decoding="async"
+                  width="270"
+                  height="400"
+                />
+              </div>
+              <div class="cinema__spine">
+                <svg
+                  viewBox="0 0 30 30"
+                  class="cinema__mark"
+                  fill="none"
+                  stroke="currentColor"
+                  aria-hidden="true"
+                >
+                  <>
+                    <circle cx="15" cy="15" r="8" />
+                    <path d="M0 15h30M15 0v30" />
+                  </>
+                </svg>
+                {spine?.length ? (
+                  <Heading
+                    class="cinema__vertical"
+                    lang="zh-CN"
+                    aria-label={title}
+                    style={`--glyphs:${spine.length}`}
+                  >
+                    {spine.map((letter) => (
+                      <span aria-hidden="true">{letter}</span>
+                    ))}
+                  </Heading>
+                ) : (
+                  <TicketIcon type="movie" />
+                )}
+                <CinemaStamp date={date} />
+              </div>
+            </div>
+            {!spine?.length && (
+              <Heading class="cinema__horizontal" lang={lang}>
+                {title}
+              </Heading>
+            )}
+            <dl class="cinema__facts">
+              <div>
+                <dt>{zh ? "日期" : "Date"}</dt>
+                <dd>
+                  <time datetime={day} aria-label={longDate}>
+                    {day.replaceAll("-", ".")}
+                  </time>
+                </dd>
+              </div>
+              {facts.map((field) => (
+                <div>
+                  <dt>
+                    {field.key === "startTime" && zh ? "开场" : field.label}
+                  </dt>
+                  <dd>{field.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <footer class="cinema__stub">
+              <span class="cinema__barcode" aria-hidden="true" />
+              <span class="cinema__number">
+                <i>№</i> {number}
+              </span>
+            </footer>
+          </div>
+          {featured && (
+            <div class="cinema__back" hidden>
+              <header class="cinema__issuer">
+                {zh ? "电影手记" : "Cinema journal"}
+                <b>№ {number}</b>
+              </header>
+              <div class="cinema__print">
+                <svg
+                  viewBox="0 0 256 115"
+                  fill="none"
+                  stroke="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M106 58l142-40M106 60l142-33M106 62l142-24M106 64l142-14M106 66h142M106 68l142 12M106 70l142 22M106 72l142 31" />
+                  <g stroke-width="2.5">
+                    {[26, 68].map((cx) => (
+                      <g transform={`translate(${cx} 23)`}>
+                        <circle r="19" />
+                        <circle r="2" />
+                        {[0, 72, 144, 216, 288].map((angle) => (
+                          <circle
+                            transform={`rotate(${angle})`}
+                            cy="-10"
+                            r="4"
+                            fill="currentColor"
+                            stroke="none"
+                          />
+                        ))}
+                      </g>
+                    ))}
+                    <path d="M26 42v10m42-10v10M14 54h71v31H14zm71 7h11v9H85zm11 0 10-6v22l-10-7zM50 85v7m-20 14 20-14 20 14m-20-14v14M6 63h8v14H6ZM21 62h19M21 68h19M21 74h19" />
+                    <circle cx="69" cy="69" r="7" />
+                  </g>
+                </svg>
+                <CinemaStamp date={date} />
+              </div>
+              <dl class="cinema__rows">
+                <div>
+                  <dt>{zh ? "影片" : "Film"}</dt>
+                  <dd>{title}</dd>
+                </div>
+                <div>
+                  <dt>{zh ? "日期" : "Date"}</dt>
+                  <dd>{longDate}</dd>
+                </div>
+                {backFacts.map((field) => (
+                  <div>
+                    <dt>{field.label}</dt>
+                    <dd>{field.value}</dd>
+                  </div>
+                ))}
+                {location && (
+                  <div>
+                    <dt>{zh ? "地点" : "Location"}</dt>
+                    <dd>{location}</dd>
+                  </div>
+                )}
+              </dl>
+              <footer class="cinema__stub">
+                <i>zoran</i>
+                {zh ? "查看票根 →" : "View ticket →"}
+              </footer>
+            </div>
+          )}
+        </div>
+      )
+    }
+  </a>
+  {
+    featured && film && (
+      <div class="cinema-caption" hidden>
+        <div class="cinema-caption__type">
+          <TicketIcon type="movie" />
+          {typeLabel}
+          <time datetime={day}>{day.replaceAll("-", ".")}</time>
+        </div>
+        <h2>
+          <a href={entryPath(ticket)}>{film.alternate ?? film.primary}</a>
+        </h2>
+        {film.alternate && <p class="cinema-caption__name">{film.primary}</p>}
+        {film.rating > 0 && (
+          <div class="cinema-caption__rating">
+            <span aria-hidden="true">
+              {"★".repeat(Math.round(film.rating))}
+              {"☆".repeat(5 - Math.round(film.rating))}
+            </span>
+            {film.rating} / 5
+          </div>
+        )}
+        {story && (
+          <p class="cinema-caption__story" lang={lang}>
+            {story}
+          </p>
+        )}
+        <div class="cinema-caption__links">
+          <button
+            type="button"
+            aria-pressed="false"
+            data-front={zh ? "翻看票背" : "Flip ticket"}
+            data-back={zh ? "翻回正面" : "Show front"}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.65"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 11V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7M6 18v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2M4 10c-1.7.7-2.7 1.6-2.7 2.5C1.3 14.4 6.1 16 12 16s10.7-1.6 10.7-3.5c0-.9-1-1.8-2.7-2.5M9 13l3 3-3 3" />
+            </svg>
+            <span>{zh ? "翻看票背" : "Flip ticket"}</span>
+          </button>
+          <a href={entryPath(ticket)}>{zh ? "查看票根 →" : "View ticket →"}</a>
+        </div>
+      </div>
+    )
+  }
+</div>
+
+<script>
+  import { initMovieTicket } from "../lib/movie-ticket-client";
+  document
+    .querySelectorAll<HTMLElement>(".movie-ticket")
+    .forEach(initMovieTicket);
+</script>

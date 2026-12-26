@@ -45,8 +45,10 @@ colors:
   ticket-receipt: "#c5b48b"
   ticket-travel: "#84b8af"
   ticket-other: "#8fa99c"
-  ticket-cover-movie-highlight: "#d2bd98"
-  ticket-cover-movie-shade: "#a88d66"
+  ticket-cover-movie-stock: "#f8f0dd"
+  ticket-cover-movie-accent: "#992f22"
+  ticket-cover-movie-highlight: "#eedfc3"
+  ticket-cover-movie-shade: "#c8ae85"
   ticket-cover-movie-ink: "#2e2419"
   ticket-cover-concert-stock: "#221a3d"
   ticket-cover-concert-ink: "#f6eaff"
@@ -208,17 +210,17 @@ Taste 的调色库与真实案例研究用于比较方向；用户已否决其�
 
 ### Ticket cover scope
 
-列表封面分两种：电影使用低调的手机钱包式电子票（`.ticket-pass`），其余类别使用彩色印版票（`.ticket-cover`）。两者都不替换全站颜色或详情票面的 `ticket-*` 分类色。
+电影票优先显示「银幕典藏」（`.cinema`）。暖白纸上印有影院、胶片齿孔、完整海报和日期戳。八个汉字以内的中文片名逐字竖排，印章独占下方一行。较长的片名、混排片名和英文票根在海报下方横排，按需增高。票根列表中可翻到票背。生活页与随记保留紧凑的票面链接。
 
-电影票：香槟铜双色渐变（`ticket-cover-movie-highlight` → `-shade`，170°），叠加左上角柔光与一道斜向高光、内侧 1px 高光描边，12px 圆角，顶部中央为票夹式椭圆缺口。依次为影院行（圆形徽标、影院名，右侧“电影 · 年份”）、“影片”标签与标题、影厅 · 座位 · 观影时间三栏、地点，底部细线后为“查看票根 →”。日期只出现在观影时间栏内，与其他事实同字号，不作为大字号视觉焦点。
+传统电影票（`.ticket-pass`）使用浅香槟色渐变、12px 圆角和顶部椭圆缺口。影院和年份在上，片名与场次由细线隔开。观影清单无唯一匹配、缺少本地海报或图片加载失败时保留传统票面。禁用脚本时仍可打开详情。
 
 其他类别共用同一骨架：类型行（右侧强调色图标）、彩色印版、标题、最多两项信息、撕口存根。存根以强调色 12% 着色并延伸到卡片边缘。印版由 `src/components/TicketArt.astro` 绘制，是自带配色的几何插画。`ticket-cover-*-stock` / `-ink` / `-accent` 对应 `--stock` / `--ink` / `--accent`。
 
-两种封面在明暗主题中都保持原色，暗色主题略微压暗。不显示海报、取票码、验证码或票号，不绘制二维码。
+夜间票纸略微压暗。电影副券使用公开电影票的归档序号和装饰条纹，取票码与个人上传的照片留在详情页。
 
 | 类别 | 令牌前缀 | 卡面或纸、墨与印版 |
 | --- | --- | --- |
-| 电影 | `ticket-cover-movie` | 香槟铜金属卡面（Wallet 电子票），不使用印版 |
+| 电影 | `ticket-cover-movie` | 暖白纸、朱红印章与胶片海报，无海报时用浅香槟色传统票 |
 | 音乐会 | `ticket-cover-concert` | 夜紫纸、金黄；暮色渐变、声波柱与黑胶唱片 |
 | 戏剧、演出、喜剧 | `ticket-cover-stage` | 节目单奶油纸、酒红；墨绿舞台、酒红幕布、金色帷幔与追光 |
 | 展览 | `ticket-cover-exhibition` | 画廊白纸、钴蓝；钴蓝圆、芥黄矩形、赭红三角的构成 |
@@ -285,9 +287,9 @@ Karpathy Guidelines 用于代码收尾：减少重复状态和无效观察器，
 
 ### Ticket covers
 
-`src/components/TicketCard.astro` 提供链接与独立键盘焦点，`src/components/TicketCover.astro` 负责两种封面的内容与字段选择，`src/components/TicketArt.astro` 负责非电影类别的彩色印版，`src/styles/ticket-covers.css` 负责卡面、间距与动效。列表网格由 `src/styles/tickets.css` 提供：最小列宽 17rem（不足时占满可用宽度），间距 1.5rem；每张封面最大宽 24rem，固定比例 2:3。
+`TicketCard.astro` 按类别分派给 `MovieTicket.astro` 和 `TicketCover.astro`。`TicketArt.astro` 绘制非电影类别的彩色印版。列表网格最小列宽 17rem，间距 1.5rem，每张封面最大宽 24rem。仅一张典藏电影票时，宽屏在票面右侧展示片名、评分和故事摘录，窄屏将评分和摘录放在票下。
 
-标题统一使用标题字体，最多两行。标签、类别、地点、年份与操作文字为 13px。电影票事实值为 clamp(0.95rem, 5.2cqi, 1.0625rem)，观影时间栏日期在上、开场时间在下；彩色票字段值为 clamp(0.95rem, 4.8cqi, 1.0625rem)，存根日期为强调色标题字体。交通票有起终点时显示路线。
+彩色印版的标题最多两行。传统电影票与典藏票的片名可自然换行。观影日期取自票根；海报和评分取自观影清单。交通票有起终点时显示路线。
 
 日期使用真实票面日期；不补造座位、航班号、旅程或活动信息。标题在悬停与键盘焦点时加下划线；焦点位于外层链接，保留 2px accent 轮廓与 4px 偏移。支持悬停且允许动态时：电影票上移 4px、投影加深，一道柔光在 900ms 内掠过卡面；彩色票上移 4px、轻微倾斜 0.4° 并出现强调色柔影；箭头右移。减少动态设置关闭这些过渡。
 

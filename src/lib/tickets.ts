@@ -11,3 +11,25 @@ export async function getTickets(locale?: Locale) {
     ),
   );
 }
+
+// An archive sequence, independent of any real booking or collection code.
+const filmNumbers = new Map<Locale, Promise<Map<string, string>>>();
+export async function filmNumber(locale: Locale, slug: string) {
+  let numbers = filmNumbers.get(locale);
+  if (!numbers) {
+    numbers = getTickets(locale).then(
+      (tickets) =>
+        new Map(
+          tickets
+            .filter(({ data }) => data.type === "movie")
+            .reverse()
+            .map((ticket, index) => [
+              ticket.slug,
+              String(index + 1).padStart(4, "0"),
+            ]),
+        ),
+    );
+    filmNumbers.set(locale, numbers);
+  }
+  return (await numbers).get(slug);
+}

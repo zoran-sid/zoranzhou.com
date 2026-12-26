@@ -20,6 +20,96 @@ import {
 } from "../src/lib/ticket-model";
 import type { ContentRecord } from "../src/lib/content-policy";
 import { ticketFields, ticketJourney } from "../src/lib/ticket-fields";
+import { filmIndex, filmTitles } from "../src/lib/ticket-film";
+import { initMovieTicket } from "../src/lib/movie-ticket-client";
+import type { MediaListItem } from "../src/lib/media/list";
+
+test("film titles match a unique movie in either language and keep sequels distinct", () => {
+  const movie: MediaListItem = {
+    name: "泥面人 / Clayface",
+    category: "movies",
+    status: "watched",
+    rating: 4,
+  };
+  const lookup = filmIndex([
+    movie,
+    { ...movie, category: "books" },
+    { ...movie, name: "泥面人 2" },
+  ]);
+  for (const input of [
+    "Ｃｌａｙｆａｃｅ",
+    "《泥面人》",
+    "Clayface 泥面人",
+    "泥面人 / CLAYFACE",
+  ]) {
+    assert.equal(lookup(input), movie);
+  }
+  assert.equal(lookup("泥面"), undefined);
+  assert.equal(lookup("泥面人3"), undefined);
+  assert.equal(lookup("泥面人2")?.name, "泥面人 2");
+  const ambiguous = filmIndex([
+    movie,
+    { ...movie, name: "泥面人", nameEn: "Another film" },
+  ]);
+  assert.equal(ambiguous("泥面人"), undefined);
+  assert.equal(ambiguous("Clayface"), movie);
+  assert.deepEqual(filmTitles(movie).spine, ["泥", "面", "人"]);
+  for (const name of [
+    "很长很长很长的片名",
+    "English film",
+    "城市 2",
+    "电影：续集",
+  ])
+    assert.deepEqual(filmTitles({ ...movie, name }).spine, []);
+});
+
+test("the wallet stays visible for broken posters and each cinema ticket flips independently", () => {
+  function mount(complete: boolean, naturalWidth: number) {
+    const image = Object.assign(new EventTarget(), { complete, naturalWidth });
+    const pass = { hidden: false },
+      cinema = { hidden: true },
+      front = { hidden: false },
+      back = { hidden: true };
+    const text = { textContent: "" };
+    const button = Object.assign(new EventTarget(), {
+      dataset: { front: "正面", back: "背面" },
+      setAttribute() {},
+      querySelector: () => text,
+    });
+    const caption = { hidden: true, querySelector: () => button };
+    const elements: Record<string, unknown> = {
+      "[data-film-poster]": image,
+      ".ticket-pass": pass,
+      ".cinema": Object.assign(cinema, {
+        querySelector: (key: string) =>
+          key === ".cinema__front" ? front : back,
+      }),
+      ".cinema-caption": caption,
+    };
+    initMovieTicket({
+      querySelector: (key: string) => elements[key],
+    } as unknown as HTMLElement);
+    return { image, pass, cinema, caption, front, back, button, text };
+  }
+  const cached = mount(true, 270);
+  const failed = mount(true, 0);
+  assert.ok(cached.pass.hidden && !cached.cinema.hidden);
+  assert.ok(
+    !failed.pass.hidden && failed.cinema.hidden && failed.caption.hidden,
+  );
+  const card = mount(false, 0);
+  assert.equal(card.pass.hidden, false);
+  card.image.naturalWidth = 320;
+  card.image.dispatchEvent(new Event("load"));
+  assert.ok(card.pass.hidden && !card.cinema.hidden && !card.caption.hidden);
+  card.button.dispatchEvent(new Event("click"));
+  assert.ok(card.front.hidden && !card.back.hidden && cached.back.hidden);
+  assert.equal(card.text.textContent, "背面");
+  card.button.dispatchEvent(new Event("click"));
+  assert.ok(!card.front.hidden && card.back.hidden);
+  card.image.dispatchEvent(new Event("error"));
+  assert.ok(!card.pass.hidden && card.cinema.hidden && card.caption.hidden);
+});
 
 test("ticket templates render populated fields only, with safe text and complete detail data", () => {
   const movie = {

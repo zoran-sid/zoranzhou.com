@@ -3,6 +3,7 @@ import type { CollectionEntry } from "astro:content";
 import type { Locale } from "../i18n/utils";
 import { entryPath } from "../lib/writing";
 import TicketCover from "./TicketCover.astro";
+import MovieTicket from "./MovieTicket.astro";
 import "../styles/tickets.css";
 interface Props {
   ticket: CollectionEntry<"tickets">;
@@ -13,6 +14,12 @@ const { ticket, locale, heading: Heading = "h2" } = Astro.props;
 const { type } = ticket.data;
 ---
 
-<a class="ticket-card" href={entryPath(ticket)} data-type={type}>
-  <TicketCover ticket={ticket} locale={locale} heading={Heading} />
-</a>
+{
+  type === "movie" ? (
+    <MovieTicket ticket={ticket} locale={locale} heading={Heading} />
+  ) : (
+    <a class="ticket-card" href={entryPath(ticket)} data-type={type}>
+      <TicketCover ticket={ticket} locale={locale} heading={Heading} />
+    </a>
+  )
+}

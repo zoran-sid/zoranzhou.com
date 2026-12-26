@@ -1,5 +1,5 @@
 /* The collection front only. TicketFace remains the complete, flexible detail view.
-   Films use a quiet wallet pass (.ticket-pass). Every other category shares one
+   Films without a poster use a wallet pass (.ticket-pass). Other categories share one
    skeleton — type line, colour plate, title, up to two facts, perforated date stub —
    and differs only in paper, ink and its printed plate. */
 .ticket-card {
@@ -77,7 +77,7 @@
   width: 100%;
   height: 100%;
 }
-.ticket-cover :is(h2, h3) {
+.ticket-cover__paper :is(h2, h3) {
   font: 400 clamp(1.2rem, 7.5cqi, 1.75rem) / 1.25 var(--font-title);
   letter-spacing: -0.01em;
   margin: 0;
@@ -256,8 +256,8 @@
 
 /* Film: a quiet wallet pass in muted champagne metal, notched at the top centre. */
 .ticket-pass {
-  --hi: #d2bd98;
-  --lo: #a88d66;
+  --hi: #eedfc3;
+  --lo: #c8ae85;
   --ink: #2e2419;
   --soft-ink: color-mix(in srgb, var(--ink) 74%, var(--hi));
   --lift: drop-shadow(0 10px 14px rgb(30 22 12 / 0.16));
@@ -275,11 +275,11 @@
 }
 .ticket-pass__card {
   position: relative;
-  height: 100%;
+  min-height: 150cqi;
   padding: 9cqi 7cqi 7cqi;
   display: flex;
   flex-direction: column;
-  gap: 6cqi;
+  gap: 7cqi;
   overflow: hidden;
   border-radius: inherit;
   /* A soft top-left sheen and one diagonal highlight over a two-tone metal. */
@@ -364,14 +364,19 @@
 .ticket-pass :is(h2, h3) {
   font: 400 clamp(1.2rem, 7.4cqi, 1.75rem) / 1.3 var(--font-title);
   letter-spacing: -0.005em;
-  margin: 0.2rem 0 0;
-  min-height: 0;
+  margin: 2cqi 0 0;
+  overflow-wrap: anywhere;
+}
+.ticket-pass :is(h2, h3).ticket-pass__long {
+  font-size: max(1rem, 5.6cqi);
 }
 .ticket-pass__facts {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 4cqi;
+  padding-top: 5cqi;
+  border-top: 1px solid var(--rule);
   margin: 0;
 }
 .ticket-pass__facts > div {
@@ -385,16 +390,7 @@
   font-weight: 500;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
-}
-.ticket-pass__facts dd > * {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ticket-pass__facts dd:not(:has(> *)) {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .ticket-pass__location {
   margin: -2cqi 0 0;

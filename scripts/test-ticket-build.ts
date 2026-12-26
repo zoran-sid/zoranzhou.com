@@ -12,7 +12,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 import { ticketTypes } from "../src/lib/ticket-model";
 
 const prefix = "zz-ticket-build-check";
@@ -108,8 +108,39 @@ try {
   ticket("draft-note", { note: `${prefix}-draft-note` });
   ticket("draft", { publication: "draft" });
   ticket("unapproved", { publication: undefined });
+  // Publish from exactly the CMS defaults plus the three editor inputs.
+  const cms = parse(readFileSync(".pages.yml", "utf8")).content.find(
+    (item: { name: string }) => item.name === "tickets",
+  );
+  const defaults = Object.fromEntries(
+    cms.fields
+      .filter((field: { default?: unknown }) => field.default !== undefined)
+      .map((field: { name: string; default: unknown }) => [
+        field.name,
+        field.default,
+      ]),
+  );
+  const cmsSlug = "dbb65890-5752-4eb0-bf0a-e6b539fada11";
+  content(
+    join(cms.path, cms.filename.template.replace("{fields.slug}", cmsSlug)),
+    {
+      ...defaults,
+      slug: cmsSlug,
+      title: "泥面人",
+      date: "2026-10-22",
+      type: "movie",
+    },
+  );
+  ticket("film", {
+    title: "Clayface 泥面人",
+    details: { variant: "movie", seat: "I-8", collectionCode: "do-not-print" },
+    photos,
+    note: noteSlug,
+  });
+  ticket("film-long", { title: "饥饿游戏：收获日出", details: null });
+  ticket("film-draft", { title: "Clayface", draft: true });
   ticket("en", {
-    title: "Ticket build fixture",
+    title: "Clayface",
     lang: "en",
     note: noteSlug,
     translationKey: prefix,
@@ -167,10 +198,34 @@ try {
     listing.includes('class="ticket-cover"'),
     "Ticket wall uses collectible covers",
   );
+  const card = (id: string) => {
+    const start = listing.indexOf(`href="/zh-CN/tickets/${id}"`);
+    assert.ok(start > 0, `Missing ticket ${id}`);
+    return listing.slice(start, listing.indexOf("</li>", start));
+  };
   assert.ok(
-    !listing.includes("<img"),
-    "Listing covers use print designs, not uploaded or work images",
+    !listing.includes("/ticket-images/") && !listing.includes("do-not-print"),
   );
+  assert.ok(!listing.includes(prefix + "-film-draft"));
+  for (const id of [cmsSlug, prefix + "-film"]) {
+    const film = card(id);
+    assert.match(film, /src="\/media\/covers\/[a-f0-9]+\.webp"/);
+    assert.ok(film.includes("ticket-pass") && film.includes("cinema__back"));
+    assert.match(
+      film,
+      /cinema__vertical[^>]*>\s*<span[^>]*>泥<\/span>\s*<span[^>]*>面<\/span>\s*<span[^>]*>人<\/span>/,
+    );
+  }
+  assert.ok(card(prefix + "-film-long").includes("cinema__horizontal"));
+  assert.match(
+    html("en/tickets"),
+    /cinema__horizontal[^>]*>\s*Clayface\s*<\/h2>/,
+  );
+  assert.ok(!card(prefix + "-latest").includes("data-film-poster"));
+  assert.ok(card(prefix + "-latest").includes("ticket-pass"));
+  assert.ok(!card(prefix + "-concert").includes("data-film-poster"));
+  assert.ok(note.includes("data-film-poster"));
+  assert.ok(!html(`zh-CN/tickets/${prefix}-film`).includes("data-film-poster"));
   assert.ok(
     latest.includes("ticket-face--full") &&
       !latest.includes('class="ticket-cover"'),
