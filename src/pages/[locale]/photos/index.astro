@@ -249,9 +249,70 @@ const copy =
     dialog?.close();
   }
 
-  buttons.forEach((button, index) =>
-    button.addEventListener("click", () => showPhoto(index)),
-  );
+  const grid = document.querySelector<HTMLElement>(".photo-grid");
+  grid?.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const tile = event.target.closest<HTMLButtonElement>("[data-photo-button]");
+    if (tile && buttons.includes(tile)) showPhoto(buttons.indexOf(tile));
+  });
+
+  async function loadAlbum() {
+    const template = buttons[0];
+    if (!grid || !template) return;
+    const response = await fetch("/api/photography", {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return;
+    const items = await response.json();
+    if (!Array.isArray(items) || !items.length) return;
+    const arrivals: HTMLButtonElement[] = [];
+    for (const item of items) {
+      if (
+        !/^[a-f0-9]{64}$/.test(item.id) ||
+        !(item.width > 0 && item.height > 0)
+      )
+        continue;
+      // Clone a rendered tile to retain Astro's scoped gallery styles.
+      const tile = template.cloneNode(false) as HTMLButtonElement;
+      const src = "https://e5d9f02.webp.fi/photography/v1/" + item.id + ".jpg";
+      const name = document.documentElement.lang.startsWith("zh")
+        ? "摄影作品"
+        : "Photography";
+      const alt = name + " " + (arrivals.length + 1);
+      tile.style.setProperty("--ratio", String(item.width / item.height));
+      tile.setAttribute("aria-label", alt);
+      Object.assign(tile.dataset, {
+        src,
+        alt,
+        title: name,
+        caption: "",
+        date: "",
+        location: "",
+        camera: "",
+      });
+      const img = template
+        .querySelector("img")!
+        .cloneNode(false) as HTMLImageElement;
+      img.removeAttribute("srcset");
+      img.removeAttribute("sizes");
+      img.width = item.width;
+      img.height = item.height;
+      img.alt = alt;
+      img.loading = arrivals.length < 4 ? "eager" : "lazy";
+      img.fetchPriority = arrivals.length === 0 ? "high" : "auto";
+      img.src = src;
+      tile.append(img);
+      arrivals.push(tile);
+    }
+    if (dialog?.open) activeIndex += arrivals.length;
+    buttons.unshift(...arrivals);
+    buttons.forEach((button, index) => (button.dataset.index = String(index)));
+    grid.prepend(...arrivals);
+    if (dialog?.open && count)
+      count.textContent = activeIndex + 1 + " / " + buttons.length;
+  }
+  // Keep the original gallery fully functional without the live feed.
+  void loadAlbum().catch(() => {});
   closeBtn?.addEventListener("click", closeLightbox);
   prevBtn?.addEventListener("click", () => showPhoto(activeIndex - 1));
   nextBtn?.addEventListener("click", () => showPhoto(activeIndex + 1));

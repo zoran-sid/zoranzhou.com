@@ -333,7 +333,7 @@ assert.ok(
   "Local maintenance files must never be published",
 );
 const routing = JSON.parse(readFileSync(join(root, "_routes.json"), "utf8"));
-assert.deepEqual(routing.include, ["/"]);
+assert.deepEqual(routing.include, ["/", "/api/photography"]);
 console.log(
   `PASS: ${htmlFiles.length} built pages, internal links, metadata, bilingual search/RSS, Lab isolation and production boundaries`,
 );

@@ -21,3 +21,6 @@ dist/
 /AGENTS.md
 /.local/docs/
 /docs/github-profile-README.md
+
+# Private phone publishing credential and signed shortcut
+.local/photo-sync/

@@ -2,3 +2,11 @@
 name = "zoran-zhou-blog"
 compatibility_date = "2026-06-29"
 pages_build_output_dir = "dist"
+
+# Only the production deployment receives the photo binding.
+[[env.production.r2_buckets]]
+binding = "PHOTOGRAPHY"
+bucket_name = "blog-storage"
+
+[env.production.vars]
+PHOTO_KEY_SHA256 = "d11a5a74d5753c642645f84299aad59b1e81d7b29419771678e82c8fb1d00b28"
