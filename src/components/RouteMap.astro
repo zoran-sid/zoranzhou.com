@@ -4,6 +4,7 @@ import type { RouteCoordinate } from "../lib/routes/content";
 interface Props {
   title: string;
   gpx: string;
+  mobile?: boolean;
   displayGeometry?: string;
   coordinates?: RouteCoordinate;
   start?: RouteCoordinate;
@@ -76,6 +77,7 @@ const mobileSplitLabels =
 <section
   class="route-visual"
   data-route-visual
+  data-mobile={Astro.props.mobile ? "yes" : undefined}
   data-gpx={gpx}
   data-display-geometry={displayGeometry ?? ""}
   data-coordinates={coordinates ? JSON.stringify(coordinates) : ""}
@@ -372,7 +374,57 @@ const mobileSplitLabels =
     section.hidden = false;
   }
 
-  if (root) {
+  async function prepareJourney(root: HTMLElement) {
+    if (!root.dataset.mobile) return true;
+    const zh = document.documentElement.lang === "zh-CN";
+    const title = document.getElementById("journey-title")!;
+    try {
+      const { idPattern, readPublicTrack } =
+        await import("../lib/routes/phone");
+      const { journey } = await import("../lib/routes/mobile-list");
+      const id = new URLSearchParams(location.search).get("id") || "";
+      if (!idPattern.test(id)) throw Error();
+      const res = await fetch("/api/journeys?id=" + id);
+      if (!res.ok) throw Error();
+      const { summary, story, track } = await res.json();
+      const item = journey(summary, document.documentElement.lang);
+      document.title = item.title + " | ZORAN ZHOU";
+      title.textContent = item.title;
+      document.getElementById("journey-meta")!.textContent = [
+        item.dateLabel,
+        item.kindLabel,
+        summary.location,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      document.getElementById("journey-facts")!.textContent = [
+        item.distance,
+        item.duration,
+        summary.gain != null
+          ? (zh ? "爬升 " : "Ascent ") + Math.round(summary.gain) + " m"
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      document.getElementById("journey-story")!.textContent = story;
+      root.dataset.accent = item.accent;
+      root.dataset.coordinates = JSON.stringify(item.coordinates);
+      phoneRoute = readPublicTrack(track);
+      const langLink = document.querySelector<HTMLAnchorElement>(
+        "a[data-target-locale]",
+      );
+      if (langLink)
+        langLink.href = (zh ? "/en" : "/zh-CN") + "/map/track/?id=" + id;
+      return true;
+    } catch {
+      title.textContent = zh ? "无法读取这条足迹" : "Journey unavailable";
+      root.hidden = true;
+      return false;
+    }
+  }
+  let phoneRoute: ParsedRoute | undefined;
+  async function init(root: HTMLElement) {
+    if (!(await prepareJourney(root))) return;
     const gpx = root.dataset.gpx;
     const displayGeometry = root.dataset.displayGeometry;
     const coordinates = parseJson<Coordinate | undefined>(
@@ -543,7 +595,10 @@ const mobileSplitLabels =
 
     async function loadRoute() {
       if (parsedRoute) return parsedRoute;
-      if (gpx) {
+      if (phoneRoute) {
+        parsedRoute = phoneRoute;
+        displaySegments = processRouteForDisplay(parsedRoute.segments);
+      } else if (gpx) {
         const response = await fetch(gpx);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         parsedRoute = parseRouteDocument(await response.text(), gpx);
@@ -627,6 +682,7 @@ const mobileSplitLabels =
     };
     document.addEventListener("astro:before-swap", cleanup, { once: true });
   }
+  if (root) void init(root);
 </script>
 
 <style>

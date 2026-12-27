@@ -1,0 +1,406 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { getCollection } from "astro:content";
+import { isRouteVisible } from "../../../lib/routes/content";
+export function getStaticPaths() {
+  return [{ params: { locale: "zh-CN" } }];
+}
+const existing = (
+  await getCollection(
+    "routes",
+    ({ data }) => isRouteVisible(data) && data.lang === "zh-CN",
+  )
+).map((e) => [e.data.routeId, e.slug]);
+---
+
+<BaseLayout title="导入足迹" description="预览 GPX 轨迹，选择公开的路段。">
+  <article class="importer" data-existing={JSON.stringify(existing)}>
+    <a href="/zh-CN/map/" class="text-link">返回足迹</a>
+    <h1>导入足迹</h1>
+    <p>从运动 App 导出 GPX，存到「文件」后在这里选择。预览只在本机生成。</p>
+    <label class="picker">选择 GPX 文件<input type="file" id="file" /></label>
+    <p id="filename"></p>
+    <form id="upload" hidden>
+      <fieldset>
+        <label
+          >隐藏起终点附近的轨迹<select id="radius"
+            ><option value="300">各 300 米内</option><option value="500"
+              >各 500 米内</option
+            ><option value="1000">各 1 公里内</option><option value="0"
+              >公开完整轨迹</option
+            ></select
+          ></label
+        >
+        <figure>
+          <svg
+            id="preview"
+            viewBox="0 0 360 190"
+            role="img"
+            aria-label="公开路段预览，圆点为起点，方块为终点"
+            ><path
+              stroke="currentColor"
+              fill="none"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path><circle r="5" fill="currentColor"
+            ></circle><rect width="9" height="9" fill="var(--brand-magenta)"
+            ></rect></svg
+          >
+          <figcaption id="facts"></figcaption>
+        </figure>
+        <p id="warning"></p>
+        <div class="pair">
+          <label
+            >运动类型<select id="kind"
+              ><option value="run">跑步</option><option value="hike"
+                >徒步</option
+              ><option value="ride">骑行</option><option value="photo-walk"
+                >摄影散步</option
+              ><option value="travel">旅行</option></select
+            ></label
+          >
+          <label>日期<input type="date" id="day" required /></label>
+        </div>
+        <label
+          >标题<input
+            id="title"
+            placeholder="例如 维港夜跑"
+            maxlength="70"
+            required
+          /></label
+        >
+        <label
+          >地点（选填）<input
+            id="place"
+            maxlength="50"
+            placeholder="例如 香港 · 西贡"
+          /></label
+        >
+        <label
+          >旅程记录（选填）<textarea
+            id="story"
+            rows="3"
+            maxlength="2000"
+            placeholder="路上有什么想记下来的？"></textarea></label
+        >
+        <label
+          >足迹发布码<input
+            id="key"
+            type="password"
+            required
+            autocomplete="current-password"
+            autocapitalize="off"
+            spellcheck="false"
+          /></label
+        >
+        <p>
+          只发布预览中的轨迹、海拔、相对用时和填写的内容。请检查附近街道是否仍会暴露住址。
+        </p>
+        <label class="review"
+          ><input
+            type="checkbox"
+            id="confirm"
+            required
+          />我已核对路线，同意在博客公开</label
+        >
+        <button id="send" type="submit">发布足迹</button>
+      </fieldset>
+    </form>
+    <p role="status" id="status"></p>
+    <a hidden id="result" class="text-link">查看足迹 →</a>
+  </article>
+</BaseLayout>
+<script>
+  import { parseGpx, type ParsedRoute } from "../../../lib/routes/gpx";
+  import {
+    day,
+    publicTrack,
+    readPublicTrack,
+    fingerprint,
+    type Track,
+  } from "../../../lib/routes/phone";
+  import {
+    formatDistance,
+    formatDuration,
+    formatElevation,
+  } from "../../../lib/routes/content";
+
+  const get = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const form = document.querySelector<HTMLFormElement>("#upload")!;
+  const file = get("file"),
+    status = get("status"),
+    svg = document.querySelector<SVGSVGElement>("#preview")!,
+    link = document.querySelector<HTMLAnchorElement>("#result")!;
+  const existing = new Map<string, string>(
+    JSON.parse(
+      document.querySelector<HTMLElement>(".importer")!.dataset.existing!,
+    ),
+  );
+  let raw: ParsedRoute,
+    id = "",
+    track: Track = [],
+    generation = 0;
+  function draw(r: ParsedRoute) {
+    const parts = r.segments;
+    const points = parts.flat(),
+      xs = points.map((p) => p.lng),
+      ys = points.map((p) => p.lat);
+    const midX = (Math.max(...xs) + Math.min(...xs)) / 2,
+      midY = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const ratio = Math.cos((midY * Math.PI) / 180);
+    const scale = Math.min(
+      322 / ((Math.max(...xs) - Math.min(...xs)) * ratio),
+      156 / (Math.max(...ys) - Math.min(...ys)),
+    );
+    const xy = (p: (typeof points)[number]) => [
+      180 + (p.lng - midX) * scale * ratio,
+      95 - (p.lat - midY) * scale,
+    ];
+    svg
+      .querySelector("path")!
+      .setAttribute(
+        "d",
+        parts
+          .map((part) => "M" + part.map((p) => xy(p).join(",")).join("L"))
+          .join(" "),
+      );
+    const a = xy(points[0]),
+      b = xy(points.at(-1)!);
+    svg
+      .querySelector("circle")!
+      .setAttribute("transform", "translate(" + a.join(" ") + ")");
+    svg
+      .querySelector("rect")!
+      .setAttribute(
+        "transform",
+        "translate(" + (b[0] - 4.5) + " " + (b[1] - 4.5) + ")",
+      );
+  }
+  function preview() {
+    get("confirm").checked = false;
+    get("send").disabled = true;
+    get("warning").textContent = status.textContent = "";
+    svg.parentElement!.hidden = true;
+    track = [];
+    try {
+      const radius = Number(get("radius").value);
+      const selected = publicTrack(raw, radius);
+      const r = readPublicTrack(selected);
+      draw(r);
+      get("facts").textContent = [
+        "公开路段",
+        formatDistance(r.distanceMeters / 1000),
+        formatDuration(r.durationSeconds || undefined, "zh-CN"),
+        r.elevationGainMeters != null
+          ? "爬升 " + formatElevation(r.elevationGainMeters)
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      get("warning").textContent = radius
+        ? "已移除两个范围内的轨迹点。距离和爬升按剩余路段计算，用时从首个到末个公开计时点。"
+        : "将公开全部轨迹点，包括精确起终点。";
+      svg.parentElement!.hidden = false;
+      track = selected;
+      get("send").disabled = false;
+    } catch (e) {
+      get("warning").textContent = (e as Error).message;
+    }
+  }
+  get("radius").addEventListener("change", preview);
+  file.onchange = async () => {
+    const current = ++generation;
+    form.hidden = link.hidden = true;
+    const f = file.files?.[0];
+    get("filename").textContent = f?.name || "";
+    status.textContent = "";
+    if (!f) return;
+    try {
+      if (!/\.gpx$/i.test(f.name) || f.size > 25 * 1024 * 1024)
+        throw Error("请选择不超过 25 MB 的 GPX 文件。");
+      status.textContent = "正在读取轨迹…";
+      const xml = await f.text();
+      if (current !== generation) return;
+      if (
+        /<!DOCTYPE|<!ENTITY/i.test(xml) ||
+        new DOMParser().parseFromString(xml, "application/xml").documentElement
+          .localName !== "gpx"
+      )
+        throw Error("无法读取 GPX，请从运动 App 重新导出。");
+      const route = parseGpx(xml);
+      if (
+        route.points.length < 2 ||
+        !route.distanceMeters ||
+        route.points.some((p) => Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180)
+      )
+        throw Error("文件中没有有效的 GPS 路线。");
+      const hash = await fingerprint(route);
+      if (current !== generation) return;
+      if (existing.has(hash)) {
+        status.textContent = "这条足迹已收录。";
+        link.href =
+          "/zh-CN/map/" + encodeURIComponent(existing.get(hash)!) + "/";
+        link.hidden = false;
+        return;
+      }
+      raw = route;
+      id = hash;
+      const name = route.name || f.name.slice(0, -4);
+      get("title").value = (route.name || "").slice(0, 70);
+      get("place").value = get("story").value = "";
+      get("kind").value = /hike|hiking|trail|徒步|登山|爬山/i.test(name)
+        ? "hike"
+        : /ride|cycling|骑行|bike/i.test(name)
+          ? "ride"
+          : "run";
+      get("day").value = route.startedAt ? day(route.startedAt) : "";
+      get("radius").value = "300";
+      form.hidden = false;
+      preview();
+    } catch (e) {
+      if (current === generation) status.textContent = (e as Error).message;
+    }
+  };
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (!track.length || !get("confirm").checked || file.disabled) return;
+    const data = {
+      id,
+      track,
+      kind: get("kind").value,
+      date: get("day").value,
+      title: get("title").value,
+      location: get("place").value,
+      story: get("story").value,
+      confirm: true,
+    };
+    const group = form.querySelector("fieldset")!;
+    file.disabled = group.disabled = true;
+    status.textContent = "正在发布…";
+    try {
+      const response = await fetch("/api/journeys", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + get("key").value.trim(),
+        },
+        body: JSON.stringify(data),
+        redirect: "error",
+        signal: AbortSignal.timeout(45000),
+      });
+      const result = await response.json();
+      if (!response.ok || result.id !== id)
+        throw Error(result.message || "未能确认发布状态。");
+      form.hidden = true;
+      link.href = "/zh-CN/map/track/?id=" + id;
+      link.hidden = false;
+      status.textContent =
+        result.status === "existing"
+          ? "这条足迹已经发布，保留原记录。"
+          : "已发布到中英文足迹。";
+    } catch (e) {
+      status.textContent =
+        "发布未确认。" + (e as Error).message + " 可重新提交，重复记录会跳过。";
+    } finally {
+      file.disabled = group.disabled = false;
+    }
+  };
+</script>
+<style>
+  .importer {
+    width: min(38rem, 90%);
+    margin: clamp(2rem, 6vw, 5rem) auto 6rem;
+    font-family: var(--font-ui);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    font: 400 var(--font-title-size)/1.35 var(--font-title);
+    margin: 1rem 0;
+  }
+  p,
+  figcaption {
+    color: var(--muted);
+    margin: 0.8rem 0;
+    font-size: 0.94rem;
+  }
+  fieldset {
+    min-width: 0;
+    border: none;
+    padding: 0;
+  }
+  label {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.9rem 0;
+    min-width: 0;
+  }
+  input,
+  select,
+  textarea {
+    background: var(--field);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    padding: 0.65rem 0.75rem;
+    font-size: 1rem;
+    border-radius: 5px;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .picker,
+  button {
+    position: relative;
+    display: inline-block;
+    background: var(--accent);
+    color: var(--accent-ink);
+    padding: 0.65rem 1.4rem;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .picker input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    height: 100%;
+    cursor: pointer;
+  }
+  .picker:focus-within {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+  .review {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+  .review input {
+    width: 1.2rem;
+    height: 1.2rem;
+    accent-color: var(--accent);
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 1rem;
+  }
+  figure {
+    border-block: 1px solid var(--line);
+    text-align: center;
+  }
+  svg {
+    color: var(--accent);
+    max-height: 240px;
+    width: 100%;
+  }
+  #status,
+  #warning {
+    color: var(--ink);
+  }
+  button:disabled {
+    opacity: 0.45;
+  }
+  [hidden] {
+    display: none !important;
+  }
+</style>

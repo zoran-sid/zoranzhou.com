@@ -24,3 +24,5 @@ dist/
 
 # Private phone publishing credential and signed shortcut
 .local/photo-sync/
+
+.local/route-sync/

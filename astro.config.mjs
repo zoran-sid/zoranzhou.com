@@ -75,6 +75,7 @@ export default defineConfig({
           blogRedirects,
           new URL(page).pathname.replace(/\/$/, ""),
         ) &&
+        !page.includes("/map/import") && !page.includes("/map/track") &&
         !page.includes("/404") &&
         !page.endsWith("/404/") &&
         // Exclude root redirect page

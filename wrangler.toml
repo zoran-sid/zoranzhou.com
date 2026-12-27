@@ -10,3 +10,4 @@ bucket_name = "blog-storage"
 
 [env.production.vars]
 PHOTO_KEY_SHA256 = "d11a5a74d5753c642645f84299aad59b1e81d7b29419771678e82c8fb1d00b28"
+ROUTE_KEY_SHA256 = "b384d2357dd89bc9d2f3369067b26db8cc61913134fd182cfd980ab6b1a058dc"

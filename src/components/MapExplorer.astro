@@ -363,7 +363,7 @@ const initialItem =
   let activeRoot: HTMLElement | null = null;
   let cleanupActiveExplorer = () => {};
 
-  function initializeMapExplorer() {
+  async function initializeMapExplorer() {
     const root = document.querySelector<HTMLElement>("[data-map-explorer]")!;
     if (root === activeRoot) return;
     cleanupActiveExplorer();
@@ -372,7 +372,57 @@ const initialItem =
 
     const items: Journey[] = JSON.parse(root.dataset.items ?? "[]");
 
-    const initialSlug = root.dataset.initialSlug ?? "";
+    const { mobileJourneys } = await import("../lib/routes/mobile-list");
+    const additions = await mobileJourneys(root.dataset.locale!);
+    if (!root.isConnected || activeRoot !== root) return;
+    if (additions.length) {
+      const list = root.querySelector(".journey-list")!;
+      const filters = root.querySelector(".journey-filters")!;
+      const template =
+        list.querySelector<HTMLButtonElement>("[data-map-item]")!;
+      for (const item of additions) {
+        if (!items.some((row) => row.kind === item.kind)) {
+          const filter = filters.firstElementChild!.cloneNode(
+            true,
+          ) as HTMLButtonElement;
+          filter.dataset.active = "false";
+          filter.dataset.mapFilter = item.kind;
+          filter.textContent = item.kindLabel;
+          filters.append(filter);
+        }
+        items.push(item);
+        const button = template.cloneNode(true) as HTMLButtonElement;
+        button.disabled = false;
+        button.dataset.mapItem = item.slug;
+        button.dataset.mapKind = item.kind;
+        button.querySelector(".journey-card__title")!.textContent = item.title;
+        button.querySelector(".journey-card__meta")!.textContent =
+          item.location + " · " + item.dateLabel;
+        list.append(button);
+      }
+      items.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+      const rows = new Map(
+        Array.from(
+          list.querySelectorAll<HTMLButtonElement>("[data-map-item]"),
+          (el) => [el.dataset.mapItem, el],
+        ),
+      );
+      items.forEach((item, index) => {
+        const el = rows.get(item.slug)!;
+        el.querySelector(".journey-card__index")!.textContent = String(
+          index + 1,
+        ).padStart(2, "0");
+        list.append(el);
+      });
+      root.querySelector(".journey-toolbar__count")!.textContent = String(
+        items.length,
+      );
+      root.querySelector(".journey-sidebar__count")!.textContent = String(
+        items.length,
+      ).padStart(2, "0");
+    }
+    const initialSlug =
+      new URLSearchParams(location.search).get("journey") || items[0]?.slug;
 
     const startLabel = root.dataset.labelStart ?? "Start";
 
@@ -416,9 +466,9 @@ const initialItem =
       };
     }
 
-    function parseLoadedRoute(text: string, gpx: string): LoadedRoute {
-      const parsed = parseRouteDocument(text, gpx);
-
+    function parseLoadedRoute(
+      parsed: ReturnType<typeof parseRouteDocument>,
+    ): LoadedRoute {
       const segments = processRouteForDisplay(parsed.segments).map((segment) =>
         segment.map(({ lat, lng }) => ({ lat, lng })),
       );
@@ -486,9 +536,13 @@ const initialItem =
           };
         }
 
-        const text = await response.text();
+        const parsed = item.gpx.startsWith("/api/journeys?")
+          ? (await import("../lib/routes/phone")).readPublicTrack(
+              (await response.json()).track,
+            )
+          : parseRouteDocument(await response.text(), item.gpx);
 
-        let loaded = parseLoadedRoute(text, item.gpx);
+        let loaded = parseLoadedRoute(parsed);
 
         // A cached matched GeoJSON is optional; raw GPX remains authoritative.
         if (item.displayGeometry) {
@@ -496,8 +550,10 @@ const initialItem =
             const matchedResponse = await fetch(item.displayGeometry);
             if (matchedResponse.ok) {
               const matched = parseLoadedRoute(
-                await matchedResponse.text(),
-                item.displayGeometry,
+                parseRouteDocument(
+                  await matchedResponse.text(),
+                  item.displayGeometry,
+                ),
               );
               if (matched.points.length > 1) {
                 loaded = {

@@ -187,7 +187,7 @@ function parseWaypoint(
   };
 }
 
-function addCumulativeDistances(segments: RoutePoint[][]) {
+export function addCumulativeDistances(segments: RoutePoint[][]) {
   let total = 0;
   return segments.map((segment, segmentIndex) =>
     segment.map((point, pointIndex) => {
@@ -199,7 +199,7 @@ function addCumulativeDistances(segments: RoutePoint[][]) {
   );
 }
 
-function calculateElevationStats(segments: RoutePoint[][]) {
+export function calculateElevationStats(segments: RoutePoint[][]) {
   let gain = 0;
   let loss = 0;
   const elevations: number[] = [];

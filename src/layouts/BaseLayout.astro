@@ -64,6 +64,7 @@ const alternateHref =
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
 
+    { /\/map\/(import|track)\/?$/.test(canonicalPath) && <meta name="robots" content="noindex" /> }
     <title>{pageTitle}</title>
     <meta name="description" content={pageDescription} />
     <link rel="canonical" href={new URL(canonicalPath, Astro.site)} />

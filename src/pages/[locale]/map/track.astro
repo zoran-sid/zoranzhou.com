@@ -1,0 +1,54 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import RouteMap from "../../../components/RouteMap.astro";
+import { locales } from "../../../i18n/utils";
+export function getStaticPaths() {
+  return locales.map((locale) => ({ params: { locale } }));
+}
+const zh = Astro.currentLocale === "zh-CN";
+---
+
+<BaseLayout title={zh ? "足迹" : "Journey"} mapStyles>
+  <article class="mobile-journey">
+    <a class="text-link" href={"/" + Astro.currentLocale + "/map/"}
+      >{zh ? "全部足迹" : "All journeys"}</a
+    >
+    <h1 id="journey-title">{zh ? "正在读取足迹…" : "Loading journey…"}</h1>
+    <p id="journey-meta"></p>
+    <p id="journey-facts"></p>
+    <RouteMap
+      title={zh ? "足迹" : "Journey"}
+      locale={zh ? "zh-CN" : "en"}
+      gpx=""
+      mobile
+    />
+    <p id="journey-story"></p>
+  </article>
+</BaseLayout>
+<style>
+  .mobile-journey {
+    width: min(1040px, 90%);
+    margin: clamp(2rem, 6vw, 5rem) auto 6rem;
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    font: 400 var(--font-title-size)/1.4 var(--font-title);
+    margin: 1rem 0;
+  }
+  #journey-meta {
+    color: var(--muted);
+    font-family: var(--font-ui);
+  }
+  #journey-facts {
+    margin: 1.5rem 0;
+    padding-block: 1rem;
+    border-block: 1px solid var(--line);
+    font-size: 1.12rem;
+  }
+  #journey-story {
+    white-space: pre-wrap;
+    max-width: 42rem;
+    margin: 2rem auto;
+    line-height: 1.9;
+  }
+</style>

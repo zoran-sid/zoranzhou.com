@@ -114,3 +114,7 @@ const years = [...new Set(moments.map((moment) => moment.date.getFullYear()))];
     }
   </div>
 </BaseLayout>
+<script>
+  import { recentJourneys } from "@lib/routes/recent";
+  void recentJourneys();
+</script>

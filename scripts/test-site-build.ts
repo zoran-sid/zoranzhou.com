@@ -332,8 +332,18 @@ assert.ok(
   ),
   "Local maintenance files must never be published",
 );
+const phoneImport = htmlAt("zh-CN/map/import");
+assert.match(phoneImport, /name="robots" content="noindex"/);
+assert.match(phoneImport, /type="file" id="file"/);
+assert.match(phoneImport, /type="password"/);
+assert.match(phoneImport, /id="confirm" required/);
+for (const locale of ["zh-CN", "en"]) {
+  const track = htmlAt(locale + "/map/track");
+  assert.match(track, /data-mobile="yes"/);
+  assert.match(track, /name="robots" content="noindex"/);
+}
 const routing = JSON.parse(readFileSync(join(root, "_routes.json"), "utf8"));
-assert.deepEqual(routing.include, ["/", "/api/photography"]);
+assert.deepEqual(routing.include, ["/", "/api/photography", "/api/journeys"]);
 console.log(
   `PASS: ${htmlFiles.length} built pages, internal links, metadata, bilingual search/RSS, Lab isolation and production boundaries`,
 );
