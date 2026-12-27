@@ -7,7 +7,7 @@
     "dev": "node scripts/run-astro.mjs dev",
     "start": "node scripts/run-astro.mjs dev",
     "editor": "node tools/content-editor/server.mjs",
-    "build": "astro build",
+    "build": "astro build --force",
     "preview": "astro preview",
     "astro": "astro",
     "lint": "astro check",
