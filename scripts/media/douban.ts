@@ -77,7 +77,7 @@ function decodeHtml(value: string): string {
   );
 }
 
-function cleanText(html: string): string {
+export function cleanText(html: string): string {
   return decodeHtml(
     html
       .replace(/<br\s*\/?>/gi, " ")
@@ -87,7 +87,7 @@ function cleanText(html: string): string {
   );
 }
 
-function attribute(openingTag: string, name: string): string | undefined {
+export function attribute(openingTag: string, name: string): string | undefined {
   const match = openingTag.match(
     new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"),
   );
@@ -372,7 +372,7 @@ function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function fetchPage(
+export async function fetchPage(
   url: string,
   fetchImpl: typeof fetch,
   userAgent: string,
@@ -387,7 +387,7 @@ async function fetchPage(
             "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.7",
           "Cache-Control": "no-cache",
-          Referer: "https://movie.douban.com/",
+          Referer: new URL(url).origin + "/",
           "User-Agent": userAgent,
         },
         redirect: "follow",

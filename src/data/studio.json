@@ -1,0 +1,12 @@
+{
+  "zh-CN": {
+    "home": "我做网络与安全方面的工作，在这里分享技术实践和研究笔记。\n闲下来喜欢跑步、读书，出门时常带着相机。",
+    "about": "我是 Zoran Zhou，一名在网络安全、软件开发与数据之间寻找连接的人。持续记录技术实践与生活观察。",
+    "now": "正在学习 TypeScript，逐步整理 Web3 的学习路线与实践。"
+  },
+  "en": {
+    "home": "I work in networking and security. This is where I share what I build and learn.\nI also run, read and take my camera along when I go out.",
+    "about": "I’m Zoran Zhou, working at the intersection of network security, software development and data. I’m currently studying Applied Data Science at the Education University of Hong Kong, while documenting the technical and everyday questions that keep me curious.",
+    "now": "Learning TypeScript and building up a record of Web3 study and practice."
+  }
+}

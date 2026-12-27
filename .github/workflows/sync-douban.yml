@@ -1,4 +1,4 @@
-name: 同步豆瓣影视
+name: 同步豆瓣书影音和游戏
 on:
   schedule:
     - cron: '0 18 * * *'
@@ -22,6 +22,11 @@ jobs:
           cache: npm
       - run: npm ci --no-fund --no-audit
       - run: npm run media:update
+        id: films
+        continue-on-error: true
+      - run: node --import tsx scripts/media/collection.ts
+        id: shelf
+        continue-on-error: true
       - name: 检查原有条目和封面
         run: |
           python3 - <<'PY'
@@ -33,17 +38,23 @@ jobs:
           before, after = original(media), media.read_text()
           def ids(text):
               return set(re.findall(r"^\|\s*douban:(\d+)\s*\|", text, re.M))
-          if not ids(after) or ids(before) - ids(after) or before.split("## tv", 1)[1] != after.split("## tv", 1)[1]:
-              raise SystemExit("原有记录缺失或影视之外的内容变化，请检查")
+          if not ids(after) or ids(before) - ids(after):
+              raise SystemExit("原有记录缺失，请检查")
+          for section in ("books","tv","games"):
+              def count(text):
+                  return len(re.findall(r"^\| (?!-)",text.split("## "+section+"\n",1)[1].split("## ",1)[0],re.M))
+              if count(after)<count(before):
+                  raise SystemExit(section+" 数量减少")
           manifest = Path("src/data/media-covers.json")
           if json.loads(original(manifest)).keys() - json.loads(manifest.read_text()).keys():
               raise SystemExit("原有封面索引缺失")
           PY
           git add -- src/content/media.md src/data/media-covers.json public/media/covers
           git diff --cached --quiet && exit 0
+          node --import tsx --test scripts/test-shelf.ts
           npm run test:media-update
           npm run test:media-list
-          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "同步豆瓣影视与本地封面"
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "同步豆瓣书影音和游戏与本地封面"
       - name: 有变化时推送
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,3 +62,6 @@ jobs:
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
             git -c credential.helper='!gh auth git-credential' push origin HEAD:main
           fi
+      - name: 报告未完成的同步
+        if: steps.films.outcome == 'failure' || steps.shelf.outcome == 'failure'
+        run: exit 1

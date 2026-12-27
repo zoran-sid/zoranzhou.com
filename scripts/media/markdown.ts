@@ -80,7 +80,7 @@ function escapeCell(value: string | undefined): string {
     .trim();
 }
 
-function serializeMediaTable(table: MediaTable): string[] {
+export function serializeMediaTable(table: MediaTable): string[] {
   return [
     `| ${table.headers.join(" | ")} |`,
     `| ${table.headers.map(() => "---").join(" | ")} |`,

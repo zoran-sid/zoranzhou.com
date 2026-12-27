@@ -150,15 +150,28 @@ async function listPhotos(bucket, known) {
     for (const file of page.objects) {
       const id = file.key.slice(prefix.length, -4);
       if (!file.key.endsWith(".jpg") || !hashPattern.test(id)) continue;
-      const { width, height, source } = file.customMetadata ?? {};
+      const {
+        width,
+        height,
+        source,
+        title,
+        caption,
+        location,
+        date,
+        originalDate,
+      } = file.customMetadata ?? {};
       if (known) {
         if (hashPattern.test(source)) photos.push(source);
-      } else if (+width > 0 && +height > 0) {
+      } else if (!file.customMetadata?.withdrawn && +width > 0 && +height > 0) {
         photos.push({
           id,
           width: +width,
           height: +height,
-          uploaded: file.uploaded.toISOString(),
+          uploaded: originalDate || file.uploaded.toISOString(),
+          title,
+          caption,
+          location,
+          date,
         });
       }
     }

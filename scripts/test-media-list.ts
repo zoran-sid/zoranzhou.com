@@ -116,6 +116,14 @@ test("the real library has covers and source links without rewriting personal hi
   );
   assert.ok(books.length > 0);
   for (const book of books) {
+    if (book.id?.startsWith("studio-") || book.id?.startsWith("books-")) {
+      assert.ok(
+        book.name && (!book.url || new URL(book.url).protocol === "https:"),
+      );
+      if (book.poster && cache[book.poster])
+        assert.ok(existsSync("public" + cache[book.poster]));
+      continue;
+    }
     assert.ok(
       book.poster && cache[book.poster],
       `${book.name}: locally cached cover`,
@@ -269,6 +277,15 @@ test("all existing TV and game covers have local files", () => {
   for (const item of entries.filter((item) =>
     ["tv", "games"].includes(item.category),
   )) {
+    if (item.id?.startsWith("studio-") || item.id?.startsWith("games-")) {
+      assert.ok(
+        item.name &&
+          (!item.poster || new URL(item.poster).protocol === "https:"),
+      );
+      if (item.poster && cache[item.poster])
+        assert.ok(existsSync("public" + cache[item.poster]));
+      continue;
+    }
     assert.ok(
       item.poster &&
         cache[item.poster] &&

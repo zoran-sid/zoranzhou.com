@@ -301,7 +301,16 @@ export function parseMediaList(markdown: string): MediaListItem[] {
   }
 
   // A stable sort preserves the source's order for same-day and undated entries.
-  return items.sort((a, b) =>
-    (b.watchedDate ?? "").localeCompare(a.watchedDate ?? ""),
+  const series = new Set(
+    items.filter((i) => i.category === "tv" && i.id).map((i) => i.id),
   );
+  const seen = new Set<string>();
+  return items
+    .filter((item) => {
+      if (!item.id || !series.has(item.id)) return true;
+      if (item.category === "movies" || seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    })
+    .sort((a, b) => (b.watchedDate ?? "").localeCompare(a.watchedDate ?? ""));
 }

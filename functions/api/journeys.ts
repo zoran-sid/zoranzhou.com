@@ -70,7 +70,8 @@ export async function onRequest({ request, env }) {
       if (id !== null) {
         if (!idPattern.test(id)) return fail("足迹编号无效。");
         const file = await bucket.get(prefix + id + ".json");
-        if (!file) return fail("找不到这条足迹。", 404);
+        if (!file || file.customMetadata?.withdrawn)
+          return fail("找不到这条足迹。", 404);
         return new Response(file.body, {
           headers: {
             "Content-Type": "application/json",

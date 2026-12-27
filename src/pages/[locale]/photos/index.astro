@@ -278,16 +278,16 @@ const copy =
       const name = document.documentElement.lang.startsWith("zh")
         ? "摄影作品"
         : "Photography";
-      const alt = name + " " + (arrivals.length + 1);
+      const alt = item.title || name + " " + (arrivals.length + 1);
       tile.style.setProperty("--ratio", String(item.width / item.height));
       tile.setAttribute("aria-label", alt);
       Object.assign(tile.dataset, {
         src,
         alt,
-        title: name,
-        caption: "",
-        date: "",
-        location: "",
+        title: item.title || name,
+        caption: item.caption || "",
+        date: item.date || "",
+        location: item.location || "",
         camera: "",
       });
       const img = template

@@ -1,9 +1,9 @@
+import studio from "./studio.json";
 // Public profile curated from the supplied CV. Keep employer/client names,
 // internal systems, asset counts, vulnerability details and private contact data out.
 export const profile = {
   "zh-CN": {
-    intro:
-      "我是 Zoran Zhou，一名在网络安全、软件开发与数据之间寻找连接的人。持续记录技术实践与生活观察。",
+    intro: studio["zh-CN"].about,
     education: [
       {
         date: "2026.09 — 2027.07",
@@ -57,8 +57,7 @@ export const profile = {
       "工作和学习之外，我喜欢摄影、旅行、徒步与跑步。这里也放着读过的书、看过的电影，以及值得留下来的日常。",
   },
   en: {
-    intro:
-      "I’m Zoran Zhou, working at the intersection of network security, software development and data. I’m currently studying Applied Data Science at the Education University of Hong Kong, while documenting the technical and everyday questions that keep me curious.",
+    intro: studio["en"].about,
     education: [
       {
         date: "Sep 2026 — 2027 (expected)",

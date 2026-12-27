@@ -1,9 +1,9 @@
+import studio from "../data/studio.json";
 import type { Locale } from "./utils";
 const zh = {
   identity: "网络与安全工程师 · 个人手记",
   headline: ["在系统中求解，", "在世界里观察。"],
-  intro:
-    "我做网络与安全方面的工作，在这里分享技术实践和研究笔记。\n闲下来喜欢跑步、读书，出门时常带着相机。",
+  intro: studio["zh-CN"].home,
   start: "从精选博文读起",
   about: "关于我",
   writing: "博客",
@@ -84,8 +84,7 @@ type EditorialCopy = { [K in keyof typeof zh]: (typeof zh)[K] };
 const en: EditorialCopy = {
   identity: "NETWORK & SECURITY · PERSONAL NOTES",
   headline: ["Thinking in systems.", "Seeing the world."],
-  intro:
-    "I work in networking and security. This is where I share what I build and learn.\nI also run, read and take my camera along when I go out.",
+  intro: studio["en"].home,
   start: "Start with selected writing",
   about: "About",
   writing: "Blog",
