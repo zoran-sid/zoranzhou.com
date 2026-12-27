@@ -43,7 +43,6 @@ I build resilient, secure network architectures and explore the boundary between
 
 <!-- BLOG-POST-LIST:START -->
 - [OpenClaw Complete Guide](https://zoranzhou.com/blog/openclaw-complete-guide)
-- [Cloudflare Zero Trust](https://zoranzhou.com/research/cloudflare-zero-trust)
 - [Waline Review System](https://zoranzhou.com/blog/waline-review-system)
 - [OpenWrt Building](https://zoranzhou.com/blog/openwrt-building)
 - [NetGuard](https://zoranzhou.com/projects/netguard)
@@ -58,7 +57,6 @@ I build resilient, secure network architectures and explore the boundary between
 | Project | Description |
 |---------|-------------|
 | [NetGuard](https://zoranzhou.com/projects/netguard) | Network traffic analysis & monitoring tool |
-| [Cloudflare Zero Trust](https://zoranzhou.com/research/cloudflare-zero-trust) | Zero Trust architecture research & deployment |
 | [OpenClaw Guide](https://zoranzhou.com/blog/openclaw-complete-guide) | Complete operational guide & best practices |
 
 ---

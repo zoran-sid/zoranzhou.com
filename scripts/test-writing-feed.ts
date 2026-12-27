@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import rss from "@astrojs/rss";
 import { writingFeedItem } from "../src/lib/writing-feed";
@@ -131,16 +130,28 @@ test("reader HTML keeps article formatting while removing executable markup", as
   );
 });
 
-test("current MDX article keeps its anchors, diagram source and complete text", async () => {
-  const body = readFileSync(
-    "src/content/research/cloudflare-zero-trust.mdx",
-    "utf8",
-  ).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
+test("MDX keeps its anchors, diagram source and complete text", async () => {
+  const body = [
+    '<span id="overview" />',
+    "",
+    "## 概览",
+    "",
+    "```mermaid",
+    "graph TD",
+    "    A[Markdown] --> B[RSS]",
+    "```",
+    "",
+    '<span id="result" />',
+    "",
+    "## 结果",
+    "",
+    "订阅器可以读取完整正文。",
+  ].join("\n");
   const item = await writingFeedItem(entry(body), site);
   assert.match(item.content!, /id="overview"/);
-  assert.match(item.content!, /id="dns-filtering"/);
+  assert.match(item.content!, /id="result"/);
   assert.match(item.content!, /<code class="language-mermaid">/);
-  assert.match(item.content!, /这些策略作用于 DNS 解析阶段/);
+  assert.match(item.content!, /订阅器可以读取完整正文。/);
 });
 
 test("full content preserves legacy IDs and stable revision dates in both locales", async () => {
