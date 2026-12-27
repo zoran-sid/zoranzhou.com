@@ -1,0 +1,928 @@
+import { unified } from "unified";
+import parse from "remark-parse";
+import gfm from "remark-gfm";
+import html from "remark-rehype";
+import sanitize from "rehype-sanitize";
+import stringify from "rehype-stringify";
+import { parseGpx } from "../../src/lib/routes/gpx.ts";
+import {
+  day,
+  fingerprint,
+  publicTrack,
+  readPublicTrack,
+  kinds,
+} from "../../src/lib/routes/phone.ts";
+const markdown = unified()
+  .use(parse)
+  .use(gfm)
+  .use(html)
+  .use(sanitize)
+  .use(stringify);
+const $ = (s) => document.querySelector(s),
+  main = $("#main"),
+  status = $("#status");
+const esc = (v) =>
+  String(v ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const now = () => new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+const stamp = (s) =>
+  new Date(s).toLocaleString("zh-CN", {
+    timeZone: "Asia/Hong_Kong",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+const uuid = () => crypto.randomUUID();
+let timer,
+  leave,
+  version = 0;
+function msg(s) {
+  clearTimeout(timer);
+  status.textContent = s;
+  timer = setTimeout(() => (status.textContent = ""), 5600);
+}
+async function run(fn, button) {
+  if (button?.disabled) return;
+  if (button) button.disabled = true;
+  try {
+    return await fn();
+  } catch (e) {
+    msg(e.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+async function api(op, data = {}) {
+  const binary = data instanceof Blob;
+  const r = await fetch("/api/" + op, {
+    method: "POST",
+    headers: {
+      "X-Studio": "1",
+      "Content-Type": binary ? "image/jpeg" : "application/json",
+    },
+    body: binary ? data : JSON.stringify(data),
+  });
+  if (r.status === 401)
+    throw Error("登录已过期。请先复制未保存的内容，再刷新登录。");
+  if (r.status === 403) throw Error("权限校验未通过，请从工作室首页重新登录。");
+  const result = await r.json();
+  if (!r.ok) throw Error(result.error || "请求失败，请重试。");
+  return result;
+}
+const link = (href, title, desc = "") =>
+  '<a class="line" href="' +
+  esc(href) +
+  '"><span>' +
+  esc(title) +
+  (desc ? "<small>" + esc(desc) + "</small>" : "") +
+  "</span></a>";
+const menu = (links) =>
+  '<div class="menu">' + links.map((pair) => link(...pair)).join("") + "</div>";
+const input = (label, name, value = "", type = "text", extra = "") =>
+  "<label>" +
+  esc(label) +
+  (type === "area"
+    ? '<textarea name="' +
+      name +
+      '" ' +
+      extra +
+      ">" +
+      esc(value) +
+      "</textarea>"
+    : '<input name="' +
+      name +
+      '" type="' +
+      type +
+      '" value="' +
+      esc(value) +
+      '" ' +
+      extra +
+      ">") +
+  "</label>";
+const select = (label, name, v, options) =>
+  "<label>" +
+  label +
+  '<select name="' +
+  name +
+  '">' +
+  Object.entries(options)
+    .map(
+      ([id, t]) =>
+        '<option value="' +
+        esc(id) +
+        '" ' +
+        (v === id ? "selected" : "") +
+        ">" +
+        esc(t) +
+        "</option>",
+    )
+    .join("") +
+  "</select></label>";
+const pair = (a, b) => '<div class="pair">' + a + b + "</div>";
+const title = (t) => "<h1>" + esc(t) + "</h1>";
+const formData = (f) => Object.fromEntries(new FormData(f));
+const bind = (s, fn) => {
+  $(s).onclick = (e) => {
+    e.preventDefault();
+    run(fn, e.currentTarget);
+  };
+};
+function show(s, v) {
+  if (v !== version) return false;
+  main.innerHTML = s;
+  window.scrollTo(0, 0);
+  return true;
+}
+async function home(v) {
+  show(
+    title("今天想记录什么？") +
+      menu([
+        ["#new/blog", "写博客"],
+        ["#new/weekly", "写周记"],
+        ["#new/travel", "旅行攻略"],
+        ["#posts", "修改文章"],
+      ]) +
+      '<h2>私密草稿</h2><section id="drafts">正在读取…</section><h2>生活</h2>' +
+      menu([
+        ["#photo", "摄影"],
+        ["#track", "足迹"],
+        ["#books", "书架"],
+        ["#games", "游戏"],
+        ["#settings", "介绍与近况"],
+        ["#history", "发布记录"],
+      ]) +
+      "<h2>其他入口</h2>" +
+      menu([
+        ["https://app.pagescms.org/", "随记与票根"],
+        ["https://zorancomment.xyz/ui", "评论管理"],
+        [
+          "https://github.com/zoran-sid/zoranzhou.com/actions/workflows/sync-douban.yml",
+          "豆瓣同步",
+        ],
+        ["https://zoranzhou.com/zh-CN/media/", "影视与游戏"],
+      ]),
+    v,
+  );
+  const data = await api("drafts");
+  if (version === v)
+    $("#drafts").innerHTML =
+      data.map((d) => link("#draft/" + d.id, d.title, stamp(d.at))).join("") ||
+      '<p class="muted">写作时自动保存，只有你能看到。</p>';
+}
+async function compress(file) {
+  const image = new Image(),
+    url = URL.createObjectURL(file);
+  image.src = url;
+  try {
+    await image.decode();
+    const scale = Math.min(1, 2560 / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const jpeg = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.88));
+    if (!jpeg) throw Error("照片转换失败，请改用 JPEG。");
+    return jpeg;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+const kindsText = {
+  blog: "博客",
+  weekly: "周记",
+  travel: "旅行攻略",
+  settings: "介绍与近况",
+  books: "书架",
+  games: "游戏",
+};
+const langs = { "zh-CN": "中文", en: "English" };
+const labels = {
+  home: "首页两行介绍",
+  about: "关于我 · 简介",
+  now: "近况 · 此刻",
+};
+function fields(d) {
+  if (d.kind === "settings")
+    return Object.keys(langs)
+      .map(
+        (lang) =>
+          "<h2>" +
+          langs[lang] +
+          "</h2>" +
+          Object.keys(labels)
+            .map((k) =>
+              input(
+                labels[k],
+                lang + k,
+                d.copy[lang][k],
+                "area",
+                'required maxlength="1000"',
+              ),
+            )
+            .join(""),
+      )
+      .join("");
+  if (d.row) {
+    const b = d.kind === "books",
+      r = d.row;
+    return (
+      input(b ? "书名" : "游戏名", "name", r.name, "text", "required") +
+      (b
+        ? input("作者", "author", r.author) +
+          input("英文书名", "nameEn", r.nameEn)
+        : "") +
+      pair(
+        input(
+          b ? "首版年份" : "发行年份",
+          "year",
+          r.year,
+          "text",
+          'inputmode="numeric"',
+        ),
+        select("我的评分", "rating", r.rating || "", {
+          "": "未评分",
+          1: "1 / 5",
+          2: "2 / 5",
+          3: "3 / 5",
+          4: "4 / 5",
+          5: "5 / 5",
+        }),
+      ) +
+      select("状态", "status", r.status || (b ? "read" : "completed"), {
+        ...(b
+          ? { read: "读完", reading: "在读", "want-to-read": "想读" }
+          : { completed: "玩过", playing: "在玩", "want-to-play": "想玩" }),
+        "on-hold": "暂停",
+        dropped: "放下",
+      }) +
+      input("详情网址", "url", r.url, "url") +
+      input("封面网址", "poster", r.poster, "url")
+    );
+  }
+  return (
+    input("标题", "title", d.title, "text", 'required maxlength="140"') +
+    pair(
+      input("日期", "date", d.date, "date", "required"),
+      select(
+        "语言",
+        "lang",
+        d.lang,
+        d.path ? { [d.lang]: langs[d.lang] } : langs,
+      ),
+    ) +
+    input(
+      "正文 · Markdown",
+      "body",
+      d.body,
+      "area",
+      'required maxlength="200000" placeholder="从这里开始写…"',
+    ) +
+    '<label>添加配图 · 上传前压缩并去除定位<input type="file" id="images" multiple accept="image/*"></label><div id="thumbnails" class="actions"></div>' +
+    input("摘要", "description", d.description, "area", 'maxlength="500"') +
+    input("标签 · 用逗号隔开", "tags", d.tags) +
+    (d.path
+      ? "<small>原文件 " + esc(d.path) + "</small>"
+      : input(
+          "网址末尾 · 可修改",
+          "slug",
+          d.slug,
+          "text",
+          'required pattern="[a-z0-9][a-z0-9\\-]{2,79}" autocapitalize="off"',
+        ))
+  );
+}
+function read(d, form) {
+  const f = formData(form);
+  if (d.kind === "settings") {
+    const copy = structuredClone(d.copy);
+    for (const l in langs) for (const k in labels) copy[l][k] = f[l + k];
+    return { ...d, copy };
+  }
+  if (d.row) return { ...d, row: f };
+  return { ...d, ...f };
+}
+function preview(d) {
+  if (d.copy)
+    return Object.keys(langs)
+      .map(
+        (l) =>
+          title(langs[l]) +
+          Object.keys(labels)
+            .map(
+              (k) =>
+                "<h2>" + labels[k] + "</h2><p>" + esc(d.copy[l][k]) + "</p>",
+            )
+            .join(""),
+      )
+      .join("");
+  if (d.row)
+    return (
+      title(d.row.name) +
+      "<p>" +
+      [
+        d.row.author,
+        d.row.year,
+        d.row.status,
+        d.row.rating && d.row.rating + "/5",
+        d.row.url,
+        d.row.poster,
+      ]
+        .filter(Boolean)
+        .map(esc)
+        .join("<br>") +
+      "</p>"
+    );
+  const tree = markdown.runSync(markdown.parse(d.body));
+  const safe = markdown
+    .stringify(tree)
+    .replaceAll("<a ", '<a target="_blank" rel="noopener noreferrer" ')
+    .replace(/src="\/(?!asset\/|\/)/g, 'src="https://zoranzhou.com/');
+  return (
+    "<small>" +
+    esc(d.date) +
+    " · " +
+    langs[d.lang] +
+    " · " +
+    (d.kind === "travel" ? "旅行攻略" : "博客") +
+    "及 RSS</small>" +
+    title(d.title) +
+    safe
+  );
+}
+function edit(d, etag, v) {
+  if (
+    !show(
+      title(kindsText[d.kind]) +
+        '<small id="saved">仅自己可见</small><form id="editor"><div id="fields">' +
+        fields(d) +
+        '</div><article hidden></article><div class="bar"><button type="button" id="save">存草稿</button><button type="button" id="preview">预览</button><button class="primary" type="submit">预览并发布</button></div></form><button id="discard" class="danger">删除草稿</button>',
+      v,
+    )
+  )
+    return;
+  const form = $("#editor"),
+    saved = $("#saved"),
+    article = $("article"),
+    box = $("#fields");
+  let dirty = false,
+    saving = Promise.resolve(),
+    timeout,
+    uploading = false,
+    finished = false;
+  function save() {
+    clearTimeout(timeout);
+    saving = saving
+      .catch(() => {})
+      .then(async () => {
+        if (!dirty || finished) return;
+        const draft = read(d, form);
+        dirty = false;
+        saved.textContent = "正在保存…";
+        try {
+          etag = (await api("save", { draft, etag })).etag;
+          saved.textContent = "已私密保存 · " + new Date().toLocaleTimeString();
+        } catch (e) {
+          dirty = true;
+          saved.textContent = e.message;
+          throw e;
+        }
+      });
+    return saving;
+  }
+  function changed() {
+    dirty = true;
+    saved.textContent = "待保存";
+    clearTimeout(timeout);
+    timeout = setTimeout(() => run(save), 1100);
+  }
+  form.oninput = changed;
+  const flush = () => {
+    if (document.hidden && dirty) run(save);
+  };
+  document.addEventListener("visibilitychange", flush);
+  leave = async () => {
+    if (uploading) throw Error("请等待图片完成上传。");
+    if (!finished) await save();
+    document.removeEventListener("visibilitychange", flush);
+  };
+  bind("#save", async () => {
+    dirty = true;
+    await save();
+    msg("草稿已保存");
+  });
+  bind("#preview", () => {
+    if (article.hidden) {
+      if (uploading) throw Error("请等待配图保存。");
+      if (!form.reportValidity()) return;
+      article.innerHTML = preview(read(d, form));
+      if (dirty) run(save);
+    }
+    box.hidden = !box.hidden;
+    article.hidden = !box.hidden;
+    $("#preview").textContent = box.hidden ? "继续编辑" : "预览";
+    form.querySelector("[type=submit]").textContent = box.hidden
+      ? "确认发布"
+      : "预览并发布";
+    window.scrollTo(0, 0);
+  });
+  if ($("#images"))
+    $("#images").onchange = () =>
+      run(async () => {
+        const files = [...$("#images").files];
+        uploading = true;
+        try {
+          const body = form.elements.body;
+          for (const [i, f] of files.entries()) {
+            msg("正在保存私密配图 " + (i + 1) + " / " + files.length);
+            const { src } = await api("image", await compress(f));
+            body.setRangeText(
+              "\n\n![](" + src + ")\n\n",
+              body.selectionStart,
+              body.selectionStart,
+              "end",
+            );
+            changed();
+          }
+          await save();
+          msg("图片已插入正文，可在预览里查看。");
+        } finally {
+          uploading = false;
+        }
+      });
+  bind("#discard", async () => {
+    if (uploading || !confirm("删除这份私密草稿？")) return;
+    clearTimeout(timeout);
+    await saving.catch(() => {});
+    if (etag) await api("discard", { id: d.id, etag });
+    finished = true;
+    location.hash = "";
+  });
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (uploading) throw Error("图片仍在上传。");
+      if (!box.hidden) {
+        $("#preview").click();
+        msg("请核对预览，再点发布。");
+        return;
+      }
+      if (
+        !confirm(
+          "确认将这份内容和引用的配图公开到博客？文章会进入公开 Git 历史及 RSS。",
+        )
+      )
+        return;
+      dirty = true;
+      await save();
+      await api("publish", { id: d.id, etag, confirm: true });
+      finished = true;
+      msg("已提交，正在部署。");
+      location.hash = "history";
+    }, e.submitter);
+  };
+}
+async function history(v) {
+  const [data, backup] = await Promise.all([api("history"), api("backup")]);
+  const undone = new Set(data.map((r) => r.undone));
+  if (
+    !show(
+      title("发布记录") +
+        '<p class="muted">手机摄影与足迹备份 · ' +
+        (backup.last ? stamp(backup.last) : "等待首次运行") +
+        '</p><button id="backup">立即备份</button>' +
+        '<p class="muted">文章提交后需等待网站构建。回退会产生新提交，原提交仍在公开历史中。</p>' +
+        data
+          .map(
+            (r) =>
+              '<section class="line"><span>' +
+              esc(r.message) +
+              "<time>" +
+              stamp(r.at) +
+              "</time>" +
+              (r.href
+                ? '<a target="_blank" rel="noopener" href="' +
+                  esc(r.href) +
+                  '">打开网页 ↗</a>'
+                : "") +
+              (r.sha
+                ? '<div class="actions"><a href="https://github.com/zoran-sid/zoranzhou.com/commit/' +
+                  r.sha +
+                  '">查看提交 ↗</a><button data-check="' +
+                  r.sha +
+                  '">部署状态</button>' +
+                  (!r.undone && !undone.has(r.id)
+                    ? '<button class="danger" data-undo="' +
+                      r.id +
+                      '">回退</button>'
+                    : "") +
+                  "</div>"
+                : "") +
+              "</span></section>",
+          )
+          .join("") +
+        (data.length ? "" : "<p>还没有通过工作室发布的内容。</p>"),
+      v,
+    )
+  )
+    return;
+  bind("#backup", async () => {
+    await api("backupNow");
+    await history(v);
+  });
+  main.querySelectorAll("[data-undo]").forEach(
+    (b) =>
+      (b.onclick = () =>
+        run(async () => {
+          if (
+            !confirm(
+              "确认撤回这次更改？新建文章会下架，编辑过的文件会恢复上一版本。",
+            )
+          )
+            return;
+          await api("undo", { id: b.dataset.undo, confirm: true });
+          await history(v);
+        }, b)),
+  );
+  main.querySelectorAll("[data-check]").forEach((b, i) => {
+    b.onclick = () =>
+      run(async () => {
+        const { state } = await api("checks", { sha: b.dataset.check });
+        b.textContent =
+          {
+            success: "部署成功",
+            failure: "构建失败",
+            cancelled: "已取消",
+            queued: "等待构建",
+            in_progress: "正在部署",
+          }[state] || state;
+      }, b);
+    if (!i) b.click();
+  });
+}
+function plot(track) {
+  const r = readPublicTrack(track);
+  const bounds = r.points.reduce(
+    (b, p) => [
+      Math.min(b[0], p.lng),
+      Math.min(b[1], p.lat),
+      Math.max(b[2], p.lng),
+      Math.max(b[3], p.lat),
+    ],
+    [180, 90, -180, -90],
+  );
+  const [x, y, X, Y] = bounds,
+    cos = Math.cos(((Y + y) * Math.PI) / 360),
+    scale = Math.min(316 / ((X - x) * cos || 1e-10), 174 / (Y - y || 1e-10));
+  const path = r.segments
+    .map((segment) =>
+      segment
+        .map(
+          (p, i) =>
+            (i ? "L" : "M") +
+            (170 + (p.lng - (x + X) / 2) * cos * scale).toFixed(1) +
+            " " +
+            (100 - (p.lat - (y + Y) / 2) * scale).toFixed(1),
+        )
+        .join(" "),
+    )
+    .join(" ");
+  return (
+    '<svg viewBox="0 0 340 200" aria-label="公开轨迹"><path d="' +
+    path +
+    '" stroke="currentColor" stroke-width="2" fill="none"/></svg><p>公开路段 ' +
+    (r.distanceMeters / 1000).toFixed(2) +
+    " 公里</p>"
+  );
+}
+async function media(type, id, v) {
+  const photo = type === "photo",
+    name = photo ? "摄影" : "足迹";
+  if (!id) {
+    const data = await api("media", { type });
+    if (
+      !show(
+        title(name) +
+          '<p class="muted">这里管理手机上传的作品。撤下后可从本页恢复。</p>' +
+          (photo
+            ? '<label>从相册选一张照片<input id="photo" type="file" accept="image/*"></label><div id="photoPreview"></div>'
+            : link("#track/new", "导入 GPX 文件")) +
+          data
+            .map(
+              (i) =>
+                '<a class="line" href="#' +
+                type +
+                "/" +
+                i.id +
+                '">' +
+                (photo
+                  ? '<img loading="lazy" width="58" height="58" alt="" src="/file/' +
+                    i.id +
+                    '">'
+                  : "") +
+                "<span>" +
+                esc(i.title || "摄影作品") +
+                "<small>" +
+                esc(i.date || stamp(i.uploaded)) +
+                " " +
+                esc(i.location) +
+                "</small></span>" +
+                (i.withdrawn ? "已撤下" : "编辑") +
+                "</a>",
+            )
+            .join(""),
+        v,
+      )
+    )
+      return;
+    if (photo)
+      $("#photo").onchange = (e) =>
+        run(async () => {
+          const file = e.target.files[0],
+            area = $("#photoPreview");
+          area.innerHTML = "";
+          if (!file) return;
+          const blob = await compress(file);
+          if (e.target.files[0] !== file || version !== v) return;
+          const url = URL.createObjectURL(blob);
+          area.innerHTML =
+            '<img class="big" src="' +
+            url +
+            '" alt="照片预览"><button class="primary" id="publishPhoto">发布这张照片</button>';
+          bind("#publishPhoto", async () => {
+            if (!confirm("确认公开预览中的照片？")) return;
+            const result = await api("photo", blob);
+            URL.revokeObjectURL(url);
+            location.hash = "photo/" + result.id;
+          });
+        });
+    return;
+  }
+  const fresh = id === "new" && !photo;
+  const file = fresh ? {} : await api("details", { id });
+  const d = file.summary || file;
+  if (
+    !show(
+      title((fresh ? "导入" : "管理") + name) +
+        (fresh
+          ? '<label>选择运动 App 导出的 GPX 文件<input id="gpx" type="file"></label>' +
+            select("隐藏起终点附近", "radius", "300", {
+              300: "各 300 米",
+              500: "各 500 米",
+              1000: "各 1 公里",
+              0: "公开完整轨迹",
+            })
+          : "") +
+        '<div id="visual">' +
+        (fresh
+          ? ""
+          : photo
+            ? '<img class="big" alt="摄影预览" src="/file/' + id + '">'
+            : plot(file.track)) +
+        '</div><form id="media">' +
+        (file.withdrawn
+          ? "<p>已撤下，原内容保存在私有备份中。</p>"
+          : input(
+              "标题",
+              "title",
+              d.title,
+              "text",
+              'maxlength="70" ' + (photo ? "" : "required"),
+            ) +
+            input("地点", "location", d.location, "text", 'maxlength="50"') +
+            input("日期", "date", d.date, "date", photo ? "" : "required") +
+            (photo
+              ? input("说明", "caption", d.caption, "area", 'maxlength="140"')
+              : select(
+                  "运动",
+                  "kind",
+                  d.kind || "run",
+                  Object.fromEntries(
+                    Object.entries(kinds).map(([id, value]) => [id, value[0]]),
+                  ),
+                ) +
+                input(
+                  "手记",
+                  "story",
+                  file.story,
+                  "area",
+                  'maxlength="2000"',
+                ))) +
+        '<div class="actions"><button id="change" class="primary">' +
+        (fresh ? "发布足迹" : file.withdrawn ? "恢复公开" : "保存修改") +
+        "</button>" +
+        (fresh
+          ? ""
+          : '<a href="/file/' +
+            id +
+            '" download="' +
+            id +
+            (photo ? ".jpg" : ".json") +
+            '">下载备份</a>' +
+            (file.withdrawn
+              ? ""
+              : '<button type="button" class="danger" id="remove">撤下</button>')) +
+        "</div></form>",
+      v,
+    )
+  )
+    return;
+  const form = $("#media");
+  let raw, track;
+  if (fresh) {
+    form.hidden = true;
+    const preview = () => {
+      form.hidden = true;
+      track = null;
+      $("#visual").textContent = "";
+      if (!raw) return;
+      track = publicTrack(raw, Number($("[name=radius]").value));
+      $("#visual").innerHTML =
+        plot(track) + "<p>请核对起终点和路段，避免暴露住址。</p>";
+      form.hidden = false;
+    };
+    $("[name=radius]").onchange = () => run(preview);
+    $("#gpx").onchange = (e) =>
+      run(async () => {
+        const f = e.target.files[0];
+        raw = null;
+        preview();
+        if (!f) return;
+        if (!/\.gpx$/i.test(f.name) || f.size > 25 * 1024 * 1024)
+          throw Error("请选择不超过 25 MB 的 GPX。");
+        const xml = await f.text();
+        if (
+          /<!DOCTYPE|<!ENTITY/i.test(xml) ||
+          new DOMParser().parseFromString(xml, "application/xml")
+            .documentElement.localName !== "gpx"
+        )
+          throw Error("文件格式错误。");
+        const route = parseGpx(xml),
+          hash = await fingerprint(route);
+        if (version !== v || e.target.files[0] !== f) return;
+        if (LEGACY_IDS.includes(hash)) throw Error("这条路线已在历史足迹中。");
+        id = hash;
+        raw = route;
+        form.elements.date.value = raw.startedAt ? day(raw.startedAt) : "";
+        form.elements.title.value = raw.name || "";
+        form.elements.kind.value = /hike|trail|徒步/i.test(f.name)
+          ? "hike"
+          : /ride|bike|骑行/i.test(f.name)
+            ? "ride"
+            : "run";
+        preview();
+      });
+  }
+  const change = async (action) => {
+    if (
+      !confirm(
+        action === "remove"
+          ? "确认撤下？旧链接可能暂时仍有缓存。"
+          : "确认将这些内容公开到博客？",
+      )
+    )
+      return;
+    await api("change", {
+      id,
+      action,
+      track,
+      sha: file.sha,
+      version: file.version,
+      ...formData(form),
+      confirm: true,
+    });
+    msg("已完成，公开页可能需要一分钟刷新。");
+    location.hash = type;
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    run(
+      () => change(fresh ? "create" : file.withdrawn ? "restore" : "edit"),
+      e.submitter,
+    );
+  };
+  if ($("#remove")) bind("#remove", () => change("remove"));
+}
+async function route() {
+  if (leave) {
+    const prior = leave;
+    await prior();
+    if (leave !== prior) return;
+    leave = null;
+  }
+  const v = ++version;
+  const [page, arg] = location.hash.slice(1).split("/");
+  show("<p>正在读取…</p>", v);
+  const id = uuid();
+  if (!page) return home(v);
+  if (page === "history") return history(v);
+  if (page === "track" || page === "photo") return media(page, arg, v);
+  if (page === "new" && ["blog", "travel", "weekly"].includes(arg)) {
+    const weekly = arg === "weekly";
+    const next = weekly
+      ? 1 +
+        (await api("load")).filter(
+          (f) => /\/weekly-.*\.md$/i.test(f) && !f.endsWith(".en.md"),
+        ).length
+      : 0;
+    return edit(
+      {
+        kind: arg,
+        id,
+        lang: "zh-CN",
+        date: now(),
+        title: weekly ? "周记 #" + next : "",
+        slug: arg + "-" + now() + "-" + id.slice(0, 6),
+        tags: weekly ? "周记" : "",
+        body: "",
+      },
+      null,
+      v,
+    );
+  }
+  if (page === "draft") {
+    const { draft, etag } = await api("draft", { id: arg });
+    return edit(draft, etag, v);
+  }
+  if (page === "settings")
+    return edit(
+      {
+        kind: page,
+        id,
+        title: "介绍与近况",
+        ...(await api("load", { kind: page })),
+      },
+      null,
+      v,
+    );
+  if (page === "posts") {
+    if (arg)
+      return edit(
+        { id, ...(await api("load", { path: decodeURIComponent(arg) })) },
+        null,
+        v,
+      );
+    const files = await api("load");
+    return show(
+      title("修改文章") +
+        '<p class="muted">选择原文件，发布时保留原网址。</p>' +
+        files
+          .map((path) =>
+            link(
+              "#posts/" + encodeURIComponent(path),
+              path.split("/").pop().slice(0, -3),
+              path.split("/")[2],
+            ),
+          )
+          .join(""),
+      v,
+    );
+  }
+  if (page === "books" || page === "games") {
+    const { rows, sha } = await api("load", { kind: page });
+    if (arg) {
+      const index = arg === "new" ? -1 : Number(arg);
+      return edit(
+        { kind: page, sha, id, index, row: rows[index] || {} },
+        null,
+        v,
+      );
+    }
+    return show(
+      title(kindsText[page]) +
+        link("#" + page + "/new", "手动添加") +
+        rows
+          .map((row, i) =>
+            link("#" + page + "/" + i, row.name, row.author || row.year),
+          )
+          .join(""),
+      v,
+    );
+  }
+  location.hash = "";
+}
+const go = () =>
+  run(async () => {
+    try {
+      await route();
+    } catch (e) {
+      if (!leave)
+        main.innerHTML =
+          "<p>" + esc(e.message) + "</p>" + link("#", "返回工作室");
+      else throw e;
+    }
+  });
+window.addEventListener("hashchange", go);
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
+bind("#exit", async () => {
+  if (leave) await leave();
+  await api("logout");
+  location.replace("/");
+});
+go();

@@ -1,0 +1,330 @@
+import { identify, repository } from "./github.mjs";
+import { loadContent, publish, undo } from "./content.mjs";
+import {
+  check,
+  list,
+  details,
+  catalogue,
+  changeMedia,
+  addPhoto,
+  jpeg,
+  uid,
+} from "./media.mjs";
+const origin = "https://admin.zoranzhou.com";
+const nonce = () => crypto.randomUUID();
+const cookie = (name, v, age) =>
+  "__Host-" +
+  name +
+  "=" +
+  v +
+  "; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age=" +
+  age;
+const redirect = (url, c) =>
+  new Response(null, {
+    status: 303,
+    headers: { Location: new URL(url, origin).href, "Set-Cookie": c },
+  });
+function loginError(reason, status = 403) {
+  return new Response(
+    '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/style.css"><title>重新登录</title><main class="signin"><h1>登录未完成</h1><p>' +
+      reason +
+      '</p><a class="primary" href="/login">重新使用 GitHub 登录</a></main></html>',
+    { status, headers: { "Content-Type": "text/html; charset=utf-8" } },
+  );
+}
+const headers = {
+  "Cache-Control": "private, no-store",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex, nofollow",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy":
+    "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; img-src 'self' blob: data: https://e5d9f02.webp.fi https://zoranzhou.com; connect-src 'self'; frame-src 'none'",
+};
+const draftKey = (id) => {
+  check(uid.test(id));
+  return "draft/" + id;
+};
+async function record(env, data) {
+  const id = nonce(),
+    entry = { ...data, id, at: new Date().toISOString() };
+  await env.PRIVATE.put("history/" + id, JSON.stringify(entry), {
+    customMetadata: {
+      entry: JSON.stringify({
+        ...entry,
+        message: Array.from(entry.message).slice(0, 90).join(""),
+      }),
+    },
+  });
+}
+async function api(request, env, session) {
+  const url = new URL(request.url),
+    op = url.pathname.slice(5);
+  const vault = env.PRIVATE;
+  if (op === "logout") {
+    await vault.delete("session/" + session);
+    return Response.json(
+      {},
+      { headers: { "Set-Cookie": cookie("login", "", 0) } },
+    );
+  }
+  if (op === "image") {
+    const { blob } = await jpeg(request),
+      id = nonce();
+    await vault.put("assets/" + id, blob, {
+      httpMetadata: { contentType: "image/jpeg" },
+    });
+    return { src: "/asset/" + id + ".jpg" };
+  }
+  if (op === "photo") {
+    const id = await addPhoto(env, request);
+    await record(env, { message: "发布摄影作品", media: id });
+    return { id };
+  }
+  const d = await request.json();
+  switch (op) {
+    case "backup":
+      return { last: await (await vault.get("backup/last"))?.text() };
+    case "backupNow":
+      await backup(env);
+      return {};
+    case "drafts":
+      return (await list(vault, "draft/"))
+        .map((f) => ({
+          id: f.key.slice(6),
+          title: f.customMetadata.title,
+          at: f.uploaded,
+        }))
+        .sort((a, b) => b.at - a.at);
+    case "draft": {
+      const file = await vault.get(draftKey(d.id));
+      check(file, "草稿已删除。");
+      return { draft: await file.json(), etag: file.etag };
+    }
+    case "save": {
+      const data = JSON.stringify(d.draft);
+      check(data.length <= 300000, "草稿过长。");
+      const ok = await vault.put(draftKey(d.draft.id), data, {
+        onlyIf: d.etag ? { etagMatches: d.etag } : { etagDoesNotMatch: "*" },
+        customMetadata: {
+          title: (d.draft.title || d.draft.row?.name || "未命名草稿").slice(
+            0,
+            100,
+          ),
+        },
+      });
+      check(ok, "另一台设备已修改此稿。请复制内容后重新打开。");
+      return { etag: ok.etag };
+    }
+    case "discard": {
+      const key = draftKey(d.id),
+        f = await vault.get(key);
+      check(f && f.etag === d.etag, "请重新读取草稿。");
+      await vault.delete(key);
+      return {};
+    }
+    case "load":
+      return loadContent(await repository(env), d);
+    case "publish": {
+      check(d.confirm === true);
+      const key = draftKey(d.id),
+        file = await vault.get(key);
+      check(file && file.etag === d.etag, "请先保存并检查最新草稿。");
+      const draft = await file.json();
+      const result = await publish(env, await repository(env), draft);
+      await record(env, result);
+      if ((await vault.head(key))?.etag === file.etag) await vault.delete(key);
+      return result;
+    }
+    case "undo": {
+      check(d.confirm === true && uid.test(d.id));
+      const old = await (await vault.get("history/" + d.id))?.json();
+      check(old?.sha && !old.undone);
+      const result = await undo(await repository(env), old);
+      await record(env, { ...result, undone: d.id });
+      return result;
+    }
+    case "history":
+      return (await list(vault, "history/"))
+        .map((f) => JSON.parse(f.customMetadata.entry))
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .slice(0, 60);
+    case "checks": {
+      check(/^[a-f0-9]{40}$/.test(d.sha));
+      const git = await repository(env);
+      const run = (
+        await git("/commits/" + d.sha + "/check-runs")
+      ).check_runs.find((c) => c.name === "Cloudflare Pages");
+      return { state: run?.conclusion || run?.status || "queued" };
+    }
+    case "media":
+      return catalogue(env, d.type);
+    case "details":
+      return details(env, d.id, false);
+    case "change": {
+      check(d.confirm === true);
+      await changeMedia(env, d);
+      await record(env, {
+        message:
+          { create: "发布", edit: "编辑", remove: "撤下", restore: "恢复" }[
+            d.action
+          ] +
+          (d.id.startsWith("route-") ? "足迹" : "摄影作品") +
+          " " +
+          (d.title || "").slice(0, 70),
+        media: d.id,
+      });
+      return {};
+    }
+    default:
+      throw Error("未知操作。");
+  }
+}
+async function handle(request, env) {
+  const u = new URL(request.url),
+    path = u.pathname;
+  if (u.origin !== origin) return new Response(null, { status: 404 });
+  const get = (name) =>
+    request.headers
+      .get("Cookie")
+      ?.split(/;\s*/)
+      .find((v) => v.startsWith("__Host-" + name + "="))
+      ?.split("=")[1];
+  if (path === "/login" && request.method === "GET") {
+    const state = nonce();
+    return redirect(
+      "https://github.com/login/oauth/authorize?" +
+        new URLSearchParams({
+          client_id: env.CLIENT_ID,
+          redirect_uri: origin + "/callback",
+          state,
+        }),
+      cookie("state", state, 600),
+    );
+  }
+  if (path === "/callback" && request.method === "GET") {
+    const state = u.searchParams.get("state");
+    const code = u.searchParams.get("code");
+    if (!uid.test(state) || state !== get("state") || !code)
+      return loginError("授权链接已失效，请在同一个浏览器完成登录。");
+    try {
+      if (!(await identify(env, code, origin + "/callback")))
+        return loginError("请确认已使用 zoran-sid 账号授权。");
+    } catch (e) {
+      return loginError(
+        e.message === "identity"
+          ? "GitHub 账号验证失败，请稍后重试。"
+          : "无法连接 GitHub 授权服务，请稍后重试。",
+        502,
+      );
+    }
+    const id = nonce(),
+      age = 7 * 86400;
+    try {
+      await env.PRIVATE.put("session/" + id, String(Date.now() + age * 1000));
+    } catch {
+      return loginError("暂时无法保存登录状态。请稍后重试。", 503);
+    }
+    return redirect("/", cookie("login", id, age));
+  }
+  const session = get("login");
+  const active =
+    uid.test(session) &&
+    Number(await (await env.PRIVATE.get("session/" + session))?.text()) >
+      Date.now();
+  const asset = (name) => env.ASSETS.fetch(new Request(origin + name));
+  if (
+    path === "/style.css" ||
+    path === "/icon.svg" ||
+    path === "/manifest.webmanifest"
+  )
+    return asset(path);
+  if (!active)
+    return path === "/"
+      ? asset("/signin")
+      : Response.json({ error: "请重新登录。" }, { status: 401 });
+  if (path.startsWith("/api/")) {
+    if (
+      request.method !== "POST" ||
+      request.headers.get("Origin") !== origin ||
+      request.headers.get("X-Studio") !== "1"
+    )
+      return new Response(null, { status: 403 });
+    const result = await api(request, env, session);
+    return result instanceof Response ? result : Response.json(result);
+  }
+  if (request.method !== "GET") return new Response(null, { status: 405 });
+  if (/^\/asset\/[a-f0-9-]{36}\.jpg$/.test(path)) {
+    const img = await env.PRIVATE.get("assets/" + path.slice(7, -4));
+    return new Response(img?.body, {
+      status: img ? 200 : 404,
+      headers: { "Content-Type": "image/jpeg" },
+    });
+  }
+  if (path.startsWith("/file/")) return details(env, path.slice(6), true);
+  return path === "/" || path === "/app.js" || path === "/manifest.webmanifest"
+    ? asset(path)
+    : new Response(null, { status: 404 });
+}
+export async function backup(env) {
+  for (const prefix of ["photography/v1/", "journeys/v1/"]) {
+    const files = await list(env.MEDIA, prefix);
+    const previous = new Map(
+      (await list(env.PRIVATE, "backup/" + prefix)).map((item) => [
+        item.key,
+        item,
+      ]),
+    );
+    for (const item of files) {
+      if (item.customMetadata?.withdrawn) continue;
+      const to = "backup/" + item.key;
+      const before = previous.get(to);
+      if (
+        before?.etag === item.etag &&
+        before?.customMetadata?.version === item.customMetadata?.version
+      )
+        continue;
+      const file = await env.MEDIA.get(item.key);
+      if (file && !file.customMetadata?.withdrawn)
+        await env.PRIVATE.put(to, file.body, {
+          customMetadata: file.customMetadata,
+          httpMetadata: file.httpMetadata,
+        });
+    }
+  }
+  for (const f of await list(env.PRIVATE, "session/"))
+    if (Date.now() - f.uploaded.getTime() > 7 * 86400000)
+      await env.PRIVATE.delete(f.key);
+  await env.PRIVATE.put("backup/last", new Date().toISOString());
+}
+export default {
+  async fetch(request, env) {
+    let response;
+    try {
+      response = await handle(request, env);
+    } catch (e) {
+      response = Response.json(
+        {
+          error: /[\u4e00-\u9fa5]/.test(e.message)
+            ? e.message
+            : "操作未完成，请检查网络和登录状态。",
+        },
+        { status: 400 },
+      );
+    }
+    if (
+      response.status === 400 &&
+      !new URL(request.url).pathname.startsWith("/api/")
+    )
+      response = loginError("页面暂时无法打开，请重新登录。", 500);
+    const out = new Response(response.body, response);
+    if (out.headers.get("content-type") === "application/json")
+      out.headers.set("Content-Type", "application/json; charset=utf-8");
+    for (const [key, value] of Object.entries(headers))
+      out.headers.set(key, value);
+    return out;
+  },
+  scheduled(event, env, ctx) {
+    ctx.waitUntil(backup(env));
+  },
+};
