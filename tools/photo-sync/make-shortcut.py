@@ -40,10 +40,7 @@ def text(prefix, var=None):
     return typed("WFTextTokenString", value)
 
 
-def headers(photo=None):
-    items = {"Authorization": text("Bearer ", key)}
-    if photo:
-        items.update({"Content-Type": text("image/jpeg"), "X-Photo-ID": text("", photo)})
+def fields(items):
     return typed("WFDictionaryFieldValue", dict(WFDictionaryFieldValueItems=[
         dict(WFItemType=0, WFKey=text(k), WFValue=v) for k, v in items.items()]))
 
@@ -61,19 +58,20 @@ def end(group):
     action("conditional", GroupingIdentifier=group, WFControlFlowMode=2)
 
 
-def stop(message):
+def stop(message, detail=None):
     action("alert", WFAlertActionTitle="摄影同步已暂停",
-           WFAlertActionMessage=text(message), WFAlertActionCancelButtonShown=False)
+           WFAlertActionMessage=text(message, detail), WFAlertActionCancelButtonShown=False)
     action("exit")
 
 
 key = output(action("gettext", WFTextActionText=""), "Text")
+headers = fields({"Authorization": text("Bearer ", key)})
 action("comment", WFCommentActionText="只发布「" + ALBUM + "」。首次运行前，务必核对下方的相簿筛选。发布码仅供自己使用，切勿分享已配置的快捷指令。")
 known = output(action("downloadurl", WFURL=URL + "?known=1", WFHTTPMethod="GET",
-                      WFHTTPHeaders=headers()), "Contents of URL")
+                      WFHTTPHeaders=headers), "Contents of URL")
 state = output(action("gettext", WFTextActionText=text("", known)), "Text")
 bad = begin(state, 999, "ready")
-stop("未连接到博客。请检查网络和第一步的发布码。")
+stop("无法获取摄影墙清单。网站返回了以下信息。\n", state)
 end(bad)
 
 def condition(prop, values, operator=4):
@@ -105,15 +103,20 @@ end(first)
 group = uid()
 action("repeat.each", GroupingIdentifier=group, WFControlFlowMode=0, WFInput=ref(photos))
 item = dict(Type="Variable", VariableName="Repeat Item")
-photo_id = output(action("hash", WFHashType="SHA256", WFInput=ref(item)), "Hash")
+hashed = output(action("hash", WFHashType="SHA256", WFInput=ref(item)), "Hash")
+photo_id = output(action("text.changecase", text=text("", hashed),
+                         WFCaseType="lowercase"), "Updated Text")
 new = begin(state, 999, text("", photo_id))
 resized = output(action("image.resize", WFImage=ref(item), WFImageResizeKey="Longest Edge",
                         WFImageResizeLength=2560), "Resized Image")
 jpeg = output(action("image.convert", WFInput=ref(resized), WFImageFormat="JPEG",
                      WFImageCompressionQuality=0.90, WFImagePreserveMetadata=False), "Converted Image")
+encoded = output(action("base64encode", WFInput=ref(jpeg), WFEncodeMode="Encode",
+                        WFBase64LineBreakMode="None"), "Base64 Encoded")
 result = output(action("downloadurl", WFURL=URL, WFHTTPMethod="POST",
-                       WFHTTPHeaders=headers(photo_id), WFHTTPBodyType="File",
-                       WFRequestVariable=text("", jpeg)), "Contents of URL")
+                       WFHTTPHeaders=headers, WFHTTPBodyType="JSON",
+                       WFJSONValues=fields({"source": text("", photo_id),
+                                            "jpeg": text("", encoded)})), "Contents of URL")
 status = output(action("gettext", WFTextActionText=text("", result)), "Text")
 ok = begin(status, 4, "published")
 action("notification", WFNotificationActionTitle=text("摄影作品已发布"),
@@ -121,7 +124,7 @@ action("notification", WFNotificationActionTitle=text("摄影作品已发布"),
 end(ok)
 failed = begin(status, 5, "published")
 unknown = begin(status, 5, "existing")
-stop("上传未完成。请稍后重新运行，已同步的作品会自动跳过。")
+stop("上传未完成。网站返回了以下信息。\n", status)
 end(unknown)
 end(failed)
 end(new)

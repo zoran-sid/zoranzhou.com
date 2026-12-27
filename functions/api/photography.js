@@ -4,6 +4,67 @@ const limit = 12 * 1024 * 1024;
 const hashPattern = /^[0-9a-f]{64}$/;
 const noStore = { "Cache-Control": "no-store" };
 
+function error(status, message) {
+  return new Response(message, { status, headers: noStore });
+}
+
+// Shortcuts can stream a file without Content-Length. Enforce the same limit
+// while reading, independent of the transport and of the declared length.
+async function readUpload(request) {
+  const json =
+    request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() ===
+    "application/json";
+  const maxBytes = json ? Math.ceil(limit / 3) * 4 + 4096 : limit;
+  const length = request.headers.get("Content-Length");
+  const tooLarge = () => error(413, "图片超过 12 MB，请降低 JPEG 质量后重试。");
+  if (length !== null && Number(length) > maxBytes) return tooLarge();
+  const reader = request.body?.getReader();
+  const empty = () =>
+    error(400, "没有收到图片，请检查快捷指令中的图片转换和上传动作。");
+  if (!reader) return empty();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return tooLarge();
+    }
+    chunks.push(value);
+  }
+  if (!total) return empty();
+  if (length !== null && total !== Number(length))
+    return error(400, "图片传输中断，请在网络稳定时重试。");
+
+  let source = request.headers.get("X-Photo-ID");
+  const body = new Blob(chunks);
+  let raw;
+  if (json) {
+    // v2 sends explicit fields so Shortcuts never has to infer a file type.
+    try {
+      const data = JSON.parse(await body.text());
+      source = data.source;
+      if (typeof data.jpeg !== "string" || !data.jpeg) return empty();
+      const bytes = atob(data.jpeg);
+      if (bytes.length > limit) return tooLarge();
+      raw = new Uint8Array(bytes.length);
+      for (let i = 0; i < raw.length; i++) raw[i] = bytes.charCodeAt(i);
+    } catch {
+      return error(400, "图片编码不完整，请检查快捷指令中的 Base64 编码动作。");
+    }
+  } else {
+    raw = new Uint8Array(await body.arrayBuffer());
+  }
+  if (
+    typeof source !== "string" ||
+    !hashPattern.test(source.trim().toLowerCase())
+  )
+    return error(400, "照片标识无效，请确认快捷指令使用 SHA256 生成哈希值。");
+  return { raw, source: source.trim().toLowerCase() };
+}
+
 async function digest(bytes) {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
@@ -115,40 +176,37 @@ export async function onRequest({ request, env }) {
   const bucket = env.PHOTOGRAPHY;
   const url = new URL(request.url);
   const known = url.searchParams.has("known");
-  if (!bucket)
-    return new Response("Photo storage unavailable", {
-      status: 503,
-      headers: noStore,
-    });
+  if (!bucket) return error(503, "摄影存储暂不可用，请稍后重试。");
   if (request.method === "GET" && !known) return listPhotos(bucket, false);
   if (!(await authorized(request, env)))
-    return new Response("Unauthorized", { status: 401, headers: noStore });
+    return error(401, "发布码无效，请重新复制完整的发布码。");
   if (request.method === "GET") return listPhotos(bucket, true);
   if (request.method !== "POST") return new Response(null, { status: 405 });
-  const source = request.headers.get("X-Photo-ID")?.trim().toLowerCase();
-  if (!source || !hashPattern.test(source))
-    return new Response("Invalid photo ID", { status: 400 });
-  const size = Number(request.headers.get("Content-Length"));
-  if (!size || size > limit)
-    return new Response("Invalid file size", { status: 413 });
-  const raw = new Uint8Array(await request.arrayBuffer());
-  if (raw.length !== size)
-    return new Response("Incomplete file", { status: 400 });
-  const photo = cleanJPEG(raw);
+  const upload = await readUpload(request);
+  if (upload instanceof Response) return upload;
+  const photo = cleanJPEG(upload.raw);
   if (!photo)
-    return new Response("A resized JPEG is required", { status: 415 });
+    return error(
+      415,
+      "需要完整的 JPEG 图片，请确认长边缩至 2560 像素后转换为 JPEG。",
+    );
+  if (url.searchParams.has("validate"))
+    return new Response("validated", { headers: noStore });
   const id = await digest(await photo.blob.arrayBuffer());
-  const saved = await bucket.put(prefix + id + ".jpg", photo.blob, {
-    onlyIf: { etagDoesNotMatch: "*" },
-    httpMetadata: {
-      contentType: "image/jpeg",
-      cacheControl: "public, max-age=86400",
-    },
-    customMetadata: {
-      width: String(photo.width),
-      height: String(photo.height),
-      source,
-    },
-  });
+  const saved = await bucket
+    .put(prefix + id + ".jpg", photo.blob, {
+      onlyIf: { etagDoesNotMatch: "*" },
+      httpMetadata: {
+        contentType: "image/jpeg",
+        cacheControl: "public, max-age=86400",
+      },
+      customMetadata: {
+        width: String(photo.width),
+        height: String(photo.height),
+        source: upload.source,
+      },
+    })
+    .catch(() => undefined);
+  if (saved === undefined) return error(503, "图床写入失败，请稍后重试。");
   return new Response(saved ? "published" : "existing", { headers: noStore });
 }

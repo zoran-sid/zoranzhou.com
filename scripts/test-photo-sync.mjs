@@ -87,3 +87,65 @@ test("fresh JPEGs are deduplicated, metadata stripped, other PicGo images remain
   assert.ok(!JSON.stringify(photos).includes(id));
   assert.ok((await (await call("?known", { headers })).text()).includes(id));
 });
+
+test("iPhone JSON and lengthless file requests share validation and deduplication", async () => {
+  const { call, files } = service();
+  const image = await sharp({
+    create: { width: 100, height: 80, channels: 3, background: "#112233" },
+  })
+    .withExif({ IFD0: { Artist: "private" } })
+    .jpeg()
+    .toBuffer();
+  const post = (data, path = "") =>
+    call(path, {
+      method: "POST",
+      headers: {
+        Authorization: headers.Authorization,
+        "Content-Type": "application/json; charset=utf-8",
+      },
+      body: JSON.stringify(data),
+    });
+  const data = { source: id.toUpperCase(), jpeg: image.toString("base64") };
+  assert.equal(await (await post(data, "?validate")).text(), "validated");
+  assert.equal(files.size, 0);
+  assert.equal(await (await post(data)).text(), "published");
+  assert.equal(
+    await (await call("", { method: "POST", body: image, headers })).text(),
+    "existing",
+  );
+  assert.equal(files.size, 1);
+  const file = [...files.values()][0];
+  assert.equal(file.customMetadata.source, id);
+  assert.ok(!Buffer.from(await file.blob.arrayBuffer()).includes("private"));
+});
+test("rejects broken and oversized transfers without writing a file", async () => {
+  const { call, files } = service();
+  const post = (body, extra = {}) =>
+    call("", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json", ...extra },
+      body,
+    });
+  for (const data of [
+    "",
+    "{",
+    '{"jpeg":"$"}',
+    '{"jpeg":"YQ==","source":"bad"}',
+  ]) {
+    assert.equal((await post(data)).status, 400);
+  }
+  assert.equal(
+    (await post('{"jpeg":"YQ==","source":"' + id + '"}')).status,
+    415,
+  );
+  assert.equal((await post("x", { "Content-Length": "10" })).status, 400);
+  assert.equal(
+    (
+      await post(new Uint8Array(12 * 1024 * 1024 + 1), {
+        "Content-Type": "image/jpeg",
+      })
+    ).status,
+    413,
+  );
+  assert.equal(files.size, 0);
+});
