@@ -109,14 +109,7 @@ for (const locale of ["zh-CN", "en"]) {
     home.indexOf('id="selected"'),
     home.indexOf("life-feature"),
   );
-  assert.ok(
-    selected.includes("/blog/building-blog"),
-    "Homepage selects the blog construction article",
-  );
-  assert.ok(
-    !selected.includes("/blog/openwrt-building"),
-    "OpenWrt is not a homepage selection",
-  );
+  assert.ok(selected.includes("data-stories="));
   assert.ok(
     !home.includes('id="notes-heading"') && !home.includes("data-note-entry") &&
       home.includes(`href="/${locale}/blog/formats/note"`),
@@ -147,10 +140,23 @@ for (const locale of ["zh-CN", "en"]) {
     assert.equal(rows.length, (list.match(/<li>/g) ?? []).length, "Only titles in blog rows");
     blogLinks.push(...rows.map((row) => row[1]));
   }
+  const featured = [...picks.matchAll(/<h3>\s*<a href="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(new Set(featured).size, 3);
+  const moments = home.slice(home.indexOf('id="on-the-road"')).split("</section>")[0];
+  for (const path of featured) {
+    assert.ok(blogLinks.includes(path), path + " is a public blog post");
+    assert.ok(!moments.includes('href="' + path + '"'), "Home stories are unique");
+  }
+  for (const path of blogLinks) {
+    assert.ok(htmlAt(path).includes('data-reading-path="' + path + '"'), path);
+  }
+  for (const page of [home, blog, notes, guide]) {
+    assert.ok(!page.includes("data-reading-path="));
+  }
   if (locale === "zh-CN") {
     assert.equal((guide.match(/<details\b[^>]*class="day"/g) ?? []).length, 8);
     assert.ok(guide.includes("沿途住宿") && guide.includes("城际交通"));
-    assert.ok(home.includes("贡嘎雪山与苹果园") && home.includes("搭建个人博客"));
+    assert.ok(home.includes("贡嘎雪山与苹果园"));
     assert.ok(!home.includes("taiwan-seven-days-2026"));
     assert.match(htmlAt("zh-CN/blog/taiwan-seven-days-2026"), /data-reading-format="travel"/);
   }

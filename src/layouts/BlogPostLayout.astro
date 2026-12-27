@@ -161,6 +161,11 @@ const toc = tocItems.map((h) => {
       { "article-shell--note": isNote, "article-shell--itinerary": itinerary },
     ]}
     data-reading-format={writingFormat(entry)}
+    data-reading-path={collectionPath === "/blog" &&
+    isPublished(entry) &&
+    hasReadableBody(entry)
+      ? entryPath(entry)
+      : undefined}
   >
     <article class="article-main" data-article-content>
       <header class="article-header mb-10">
@@ -427,6 +432,10 @@ const toc = tocItems.map((h) => {
     }
   </div>
   <script>
+    import { trackReading } from "../lib/reading-view";
+    const path = document.querySelector<HTMLElement>("[data-reading-path]")
+      ?.dataset.readingPath;
+    if (path) trackReading(path);
     const article = document.querySelector<HTMLElement>(
       "[data-article-content]",
     );

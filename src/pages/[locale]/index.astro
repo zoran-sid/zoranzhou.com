@@ -9,12 +9,17 @@ import LifeFeature from "../../components/LifeFeature.astro";
 import { getCollection } from "astro:content";
 import {
   getWriting,
-  selectWriting,
+  isJourney,
   entryPath,
   highlight,
   shortDate,
 } from "../../lib/writing";
-import { isPublished } from "../../lib/content-policy";
+import { homeStories, loadCounts, type Story } from "../../lib/featured";
+import {
+  isPublished,
+  isArticle,
+  writingFormat,
+} from "../../lib/content-policy";
 import { editorial } from "../../i18n/editorial";
 import { locales, localizePath, type Locale } from "../../i18n/utils";
 import "../../styles/home.css";
@@ -24,7 +29,25 @@ export async function getStaticPaths() {
 const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const c = editorial(locale);
 const writing = await getWriting(locale);
-const selected = selectWriting(writing, locale);
+// The Gongga article is already linked from the homepage photograph.
+const stories: Story[] = writing
+  .filter((entry) => isArticle(entry) && !isJourney(entry))
+  .map((entry) => {
+    const { title, summary } = highlight(entry);
+    return {
+      title,
+      summary: summary || entry.data.description || "",
+      path: entryPath(entry),
+      date: entry.data.date.toISOString(),
+      displayDate: shortDate(entry.data.date),
+      journal: writingFormat(entry) === "essay",
+    };
+  });
+const counts =
+  process.env.CF_PAGES_BRANCH === "main"
+    ? await loadCounts(stories, locale, 6000).catch(() => ({}))
+    : {};
+const { selected } = homeStories(stories, counts);
 const intro = c.intro.replace("\n", locale === "zh-CN" ? "" : " ");
 const projects = (await getCollection("projects"))
   .filter((entry) => isPublished(entry) && entry.data.lang === locale)
@@ -45,6 +68,8 @@ const jsonld = {
   <section
     class="page-container home-section"
     id="selected"
+    data-stories={JSON.stringify(stories)}
+    data-locale={locale}
     aria-labelledby="selected-title"
   >
     <header class="home-heading">
@@ -55,8 +80,7 @@ const jsonld = {
     </header>
     <div class="home-columns selected-grid" data-motion="writing">
       {
-        selected.map((entry, index) => {
-          const { title, summary } = highlight(entry);
+        selected.map(({ path, title, summary, date, displayDate }, index) => {
           return (
             <article
               class:list={[
@@ -65,12 +89,10 @@ const jsonld = {
               ]}
             >
               <div class="selected-story__meta">
-                <time datetime={entry.data.date.toISOString()}>
-                  {shortDate(entry.data.date)}
-                </time>
+                <time datetime={date}>{displayDate}</time>
               </div>
               <h3>
-                <a href={entryPath(entry)}>{title}</a>
+                <a href={path}>{title}</a>
               </h3>
               {index === 0 && summary && <p>{summary}</p>}
             </article>
@@ -127,7 +149,15 @@ const jsonld = {
       </section>
     )
   }
-  <LifeFeature locale={locale} exclude={selected.map(entryPath)} />
+  <LifeFeature locale={locale} exclude={selected.map((story) => story.path)} />
   <LibraryShelf locale={locale} />
   <HomeActivities locale={locale} />
+  <script>
+    import { refreshHome } from "../../lib/home-stories";
+    const root = document.querySelector<HTMLElement>("#selected[data-stories]");
+    if (root && location.hostname === "zoranzhou.com") {
+      // Leave the pre-rendered selections intact on timeouts and offline visits.
+      void refreshHome(root).catch(() => {});
+    }
+  </script>
 </BaseLayout>

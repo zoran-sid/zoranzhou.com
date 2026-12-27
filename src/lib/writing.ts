@@ -78,22 +78,10 @@ export function shortDate(date: Date) {
     .replaceAll("-", ".");
 }
 
-const selections = {
-  "zh-CN": ["building-blog", "agentshield-deep-analysis", "2025-12-31"],
-  en: ["building-blog", "agentshield-deep-analysis", "minecraft-local-project"],
-} as const;
-export function selectWriting(
-  entries: WritingEntry[],
-  locale: Locale,
-): WritingEntry[] {
-  return selections[locale].map((key) => {
-    const entry = entries.find(
-      (entry) =>
-        entry.data.lang === locale &&
-        (entry.data.translationKey === key || entry.slug === key),
-    );
-    if (!entry)
-      throw new Error(`Missing published homepage selection: ${locale}/${key}`);
-    return entry;
-  });
+export function isJourney(entry: WritingEntry) {
+  return (
+    entry.slug === "2025-06-08" ||
+    entry.slug === "2025-06-08en" ||
+    entry.data.translationKey === "blog-0fbcc334cb5e"
+  );
 }

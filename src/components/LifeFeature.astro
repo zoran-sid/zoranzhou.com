@@ -3,7 +3,13 @@ import ArrowIcon from "./ArrowIcon.astro";
 import { Image } from "astro:assets";
 import mountain from "../assets/images/sichuan-mountains.jpg";
 import { localizePath, type Locale } from "../i18n/utils";
-import { getWriting, entryPath, shortDate, highlight } from "../lib/writing";
+import {
+  getWriting,
+  entryPath,
+  shortDate,
+  highlight,
+  isJourney,
+} from "../lib/writing";
 import { writingFormat } from "../lib/content-policy";
 interface Props {
   locale: Locale;
@@ -16,12 +22,7 @@ const zh = locale === "zh-CN";
 const writing = (await getWriting(locale)).filter(
   (entry) => writingFormat(entry) === "essay",
 );
-const journey = writing.find(
-  (entry) =>
-    entry.slug === "2025-06-08" ||
-    entry.slug === "2025-06-08en" ||
-    entry.data.translationKey === "blog-0fbcc334cb5e",
-);
+const journey = writing.find(isJourney);
 const journal = writing
   .filter((entry) => entry !== journey && !exclude.includes(entryPath(entry)))
   .slice(0, 2);
