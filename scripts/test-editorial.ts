@@ -11,7 +11,7 @@ import {
   writingFormat,
   type ContentRecord,
 } from "../src/lib/content-policy";
-import { paginateEntries } from "../src/lib/pagination";
+import { ARTICLE_PAGE_SIZE, paginateEntries } from "../src/lib/pagination";
 const entry = (
   data: ContentRecord["data"] = {},
   collection = "blog",
@@ -119,19 +119,32 @@ test("itineraries, everyday notes and technical guides keep distinct reading pat
   assert.equal(isArticle(entry({ format: "guide" })), true);
   assert.equal(writingFormat(entry({ tags: ["Travel"] })), "essay");
 });
-test("filtered pagination preserves all entries and valid return links", () => {
-  const entries = Array.from({ length: 23 }, (_, index) => index);
-  const pages = paginateEntries(entries, "/blog/topics/life");
+test("weekly posts and all legacy article formats belong to the blog", () => {
+  for (const post of [
+    entry({ format: "essay", tags: ["周记"] }),
+    entry({ format: "guide" }),
+    entry({ format: "research" }),
+    entry({}, "essays"),
+    entry({}, "research"),
+    entry({}),
+  ]) {
+    assert.equal(isArticle(post), true);
+  }
+});
+
+test("blog pagination preserves all entries and valid return links", () => {
+  const entries = Array.from({ length: ARTICLE_PAGE_SIZE * 2 + 1 }, (_, index) => index);
+  const pages = paginateEntries(entries, "/blog", ARTICLE_PAGE_SIZE);
   assert.deepEqual(
     pages.flatMap((page) => page.entries),
     entries,
   );
   assert.equal(pages[0].page.prev, undefined);
-  assert.equal(pages[1].page.prev, "/blog/topics/life");
-  assert.equal(pages[1].page.next, "/blog/topics/life/3");
+  assert.equal(pages[1].page.prev, "/blog");
+  assert.equal(pages[1].page.next, "/blog/3");
   assert.equal(pages[2].page.next, undefined);
-  assert.equal(pages[2].page.total, 23);
-  const empty = paginateEntries([], "/essays");
+  assert.equal(pages[2].page.total, entries.length);
+  const empty = paginateEntries([], "/blog");
   assert.equal(empty.length, 1);
   assert.equal(empty[0].page.last, 1);
   assert.equal(empty[0].page.next, undefined);

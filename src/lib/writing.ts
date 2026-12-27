@@ -1,10 +1,6 @@
 import { getCollection } from "astro:content";
 import type { Locale } from "../i18n/utils";
-import {
-  hasReadableBody,
-  isPublished,
-  writingCategory,
-} from "./content-policy";
+import { hasReadableBody, isPublished } from "./content-policy";
 import type { WritingEntry } from "./writing-entry";
 export { entryPath, type WritingEntry } from "./writing-entry";
 export async function getWriting(locale?: Locale): Promise<WritingEntry[]> {
@@ -22,18 +18,6 @@ export async function getWriting(locale?: Locale): Promise<WritingEntry[]> {
         (!locale || entry.data.lang === locale),
     )
     .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
-}
-export function categoryLabel(entry: WritingEntry, locale: Locale): string {
-  const category = writingCategory(entry);
-  return locale === "zh-CN"
-    ? { technology: "技术实践", research: "研究分析", life: "生活与阅读" }[
-        category
-      ]
-    : {
-        technology: "Engineering",
-        research: "Research",
-        life: "Life & reading",
-      }[category];
 }
 export function displayDate(date: Date, locale: Locale): string {
   return date.toLocaleDateString(locale === "zh-CN" ? "zh-CN" : "en-GB", {

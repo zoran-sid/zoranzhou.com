@@ -1,8 +1,11 @@
-import { isPublicData } from "../../lib/content-policy";
 import { getCollection } from "astro:content";
 import { localizePath, type Locale, locales } from "../../i18n/utils";
 import { getLabEntryPath } from "../../lib/lab";
-import { hasReadableBody } from "../../lib/content-policy";
+import {
+  hasReadableBody,
+  isPublicData,
+  writingSection,
+} from "../../lib/content-policy";
 import { getTickets } from "../../lib/tickets";
 import { ticketTypeLabels } from "../../lib/ticket-model";
 
@@ -48,6 +51,7 @@ export async function GET(context: { currentLocale?: string }) {
       description: entry.data.description ?? "",
       tags: entry.data.tags,
       collection: entry.collection === "routes" ? "map" : entry.collection,
+      section: entry.collection === "blog" ? writingSection(entry) : undefined,
       slug: entry.slug,
       url: localizePath(
         `/${entry.collection === "routes" ? "map" : entry.collection}/${entry.slug}`,
@@ -70,15 +74,20 @@ export async function GET(context: { currentLocale?: string }) {
 
   const ticketEntries = (await getTickets(locale)).map((ticket) => ({
     title: ticket.data.title,
-    description: [ticketTypeLabels[locale][ticket.data.type], ticket.data.location].filter(Boolean).join(" · "),
+    description: [
+      ticketTypeLabels[locale][ticket.data.type],
+      ticket.data.location,
+    ]
+      .filter(Boolean)
+      .join(" · "),
     tags: ticket.data.tags,
     collection: "tickets",
     slug: ticket.slug,
     url: localizePath(`/tickets/${ticket.slug}`, locale),
     date: ticket.data.date.toISOString().slice(0, 10),
   }));
-  const entries = [...standardEntries, ...labEntries, ...ticketEntries].sort((a, b) =>
-    b.date.localeCompare(a.date),
+  const entries = [...standardEntries, ...labEntries, ...ticketEntries].sort(
+    (a, b) => b.date.localeCompare(a.date),
   );
 
   return new Response(JSON.stringify(entries), {

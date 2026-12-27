@@ -93,7 +93,6 @@
   gap: 0.25em 0.95em;
   margin-bottom: 0.65em;
 }
-.selected-story__meta span,
 .field-journal .field-journal__label {
   color: var(--garden-green);
   font: 500 0.875rem/1.6 var(--font-ui);

@@ -26,11 +26,9 @@ type Destination = {
 const items: Destination[] = [
   {
     key: "writing",
-    label: zh ? "文章" : "Writing",
+    label: zh ? "博客" : "Blog",
     href: "/blog",
-    description: zh
-      ? "技术指南、研究分析与随笔"
-      : "Technical guides, research and essays",
+    description: zh ? "从最近写的读起" : "Latest posts first",
   },
   {
     key: "notes",
@@ -61,14 +59,6 @@ const items: Destination[] = [
 ];
 // The expand button offers a short, curated set of pages one level deeper.
 const featured: Destination[] = [
-  {
-    key: "essays",
-    label: zh ? "随笔" : "Essays",
-    href: "/blog/formats/essay",
-    description: zh
-      ? "旅行见闻、书评与生活里的回望"
-      : "Travel, book reviews and looking back on life",
-  },
   {
     key: "travel",
     label: zh ? "旅行攻略" : "Travel guides",
@@ -118,10 +108,6 @@ const current =
           ].includes(section)
         ? "life"
         : section;
-const currentFeature =
-  section === "blog" && sub === "formats" && leaf === "essay"
-    ? "essays"
-    : section;
 const featuredLabel = zh ? "精选页面" : "Featured pages";
 ---
 
@@ -163,7 +149,7 @@ const featuredLabel = zh ? "精选页面" : "Featured pages";
             featured.map((item) => (
               <a
                 href={localizePath(item.href, locale)}
-                aria-current={currentFeature === item.key ? "page" : undefined}
+                aria-current={section === item.key ? "page" : undefined}
               >
                 <strong>{item.label}</strong>
                 <small>{item.description}</small>
@@ -265,9 +251,7 @@ const featuredLabel = zh ? "精选页面" : "Featured pages";
               <li>
                 <a
                   href={localizePath(item.href, locale)}
-                  aria-current={
-                    currentFeature === item.key ? "page" : undefined
-                  }
+                  aria-current={section === item.key ? "page" : undefined}
                 >
                   {item.label}
                 </a>

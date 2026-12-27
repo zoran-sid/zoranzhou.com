@@ -9,10 +9,26 @@ import rehypePrettyCode from "rehype-pretty-code";
 import headingLevels from "./src/lib/markdown/heading-levels.mjs";
 import walineLikePlugin from "./scripts/waline-like-plugin.mjs";
 
-// https://astro.build/config
+// Keep old archive bookmarks working without changing individual post URLs.
+const blogRedirects = Object.fromEntries(
+  ["zh-CN", "en"].flatMap((locale) =>
+    [
+      "essays",
+      "research",
+      "blog/formats/guide",
+      "blog/formats/research",
+      "blog/formats/essay",
+      "blog/topics/technology",
+      "blog/topics/research",
+      "blog/topics/life",
+    ].map((path) => ["/" + locale + "/" + path, "/" + locale + "/blog"]),
+  ),
+);
+
 export default defineConfig({
   site: "https://zoranzhou.com",
 
+  redirects: blogRedirects,
   integrations: [
     mdx({
       syntaxHighlight: false,
@@ -55,6 +71,10 @@ export default defineConfig({
     }),
     sitemap({
       filter: (page) =>
+        !Object.hasOwn(
+          blogRedirects,
+          new URL(page).pathname.replace(/\/$/, ""),
+        ) &&
         !page.includes("/404") &&
         !page.endsWith("/404/") &&
         // Exclude root redirect page
@@ -79,8 +99,8 @@ export default defineConfig({
           priority = 0.65;
           changefreq = "monthly";
         }
-        // Blog/research/essays listing pages
-        else if (path.match(/^\/(zh-CN|en)\/(blog|essays|research)\/?$/)) {
+        // Blog index
+        else if (path.match(/^\/(zh-CN|en)\/blog\/?$/)) {
           priority = 0.8;
           changefreq = "daily";
         }

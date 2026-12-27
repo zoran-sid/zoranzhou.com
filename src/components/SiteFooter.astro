@@ -7,8 +7,7 @@ const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const zh = locale === "zh-CN";
 const c = editorial(locale);
 const footerLinks = [
-  { label: zh ? "文章" : "Writing", href: "/blog" },
-  { label: zh ? "随笔" : "Essays", href: "/blog/formats/essay" },
+  { label: c.writing, href: "/blog" },
   { label: zh ? "随记" : "Notes", href: "/blog/formats/note" },
   { label: zh ? "项目" : "Projects", href: "/projects" },
   { label: "Web3 Lab", href: "/lab" },

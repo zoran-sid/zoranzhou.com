@@ -42,6 +42,16 @@ const attrs = (tag: string) =>
       match[2].replaceAll("&amp;", "&"),
     ]),
   );
+const legacyArchives = [
+  "essays",
+  "research",
+  "blog/formats/guide",
+  "blog/formats/research",
+  "blog/formats/essay",
+  "blog/topics/technology",
+  "blog/topics/research",
+  "blog/topics/life",
+];
 const failures: string[] = [];
 for (const file of htmlFiles) {
   const html = readFileSync(file, "utf8");
@@ -56,11 +66,13 @@ for (const file of htmlFiles) {
       );
     }
   }
-  assert.equal(
-    (html.match(/<h1\b/g) ?? []).length,
-    1,
-    `${path}: one page title`,
-  );
+  const [, locale, ...parts] = path.split("/");
+  if (legacyArchives.includes(parts.slice(0, -1).join("/"))) {
+    assert.ok(html.includes('content="0;url=/' + locale + '/blog"'), path);
+    assert.ok(html.includes('name="robots" content="noindex"'), path);
+  } else {
+    assert.equal((html.match(/<h1\b/g) ?? []).length, 1, path + ": one page title");
+  }
   assert.ok(
     !/netguard/i.test(html),
     `${path}: excluded project must remain private`,
@@ -119,7 +131,22 @@ for (const locale of ["zh-CN", "en"]) {
   const notes = htmlAt(`${locale}/blog/formats/note`);
   assert.equal((notes.match(/<h1\b/g) ?? []).length, 1);
   assert.ok(!notes.includes('taiwan-seven-days-2026'));
-  assert.ok(!htmlAt(`${locale}/blog/formats/essay`).includes("taiwan-seven-days-2026"));
+  const blog = htmlAt(locale + "/blog");
+  assert.ok(blog.includes(locale === "zh-CN" ? "<h1>博客</h1>" : "<h1>Blog</h1>"));
+  assert.doesNotMatch(blog, /archive-navigation|format-tabs|archive-year/);
+  for (const archive of legacyArchives) {
+    assert.ok(!blog.includes('href="/' + locale + '/' + archive + '"'));
+  }
+  const blogLinks: string[] = [];
+  for (let page = 1; ; page++) {
+    const path = locale + "/blog" + (page === 1 ? "" : "/" + page);
+    if (!pathExists("/" + path)) break;
+    const list = htmlAt(path).match(/<ul class="blog-titles"[^>]*>([\s\S]*?)<\/ul>/)?.[1];
+    assert.ok(list, path);
+    const rows = [...list.matchAll(/<li>\s*<a href="([^"]+)">[^<]+<\/a>\s*<\/li>/g)];
+    assert.equal(rows.length, (list.match(/<li>/g) ?? []).length, "Only titles in blog rows");
+    blogLinks.push(...rows.map((row) => row[1]));
+  }
   if (locale === "zh-CN") {
     assert.equal((guide.match(/<details\b[^>]*class="day"/g) ?? []).length, 8);
     assert.ok(guide.includes("沿途住宿") && guide.includes("城际交通"));
@@ -185,11 +212,7 @@ for (const locale of ["zh-CN", "en"]) {
     "life",
     "projects",
     "blog/formats/note",
-    "blog/formats/guide",
-    "blog/formats/essay",
-    "blog/topics/technology",
-    "blog/topics/research",
-    "blog/topics/life",
+    ...legacyArchives,
   ])
     assert.ok(pathExists(`/${locale}/${section}`));
   const subscription = htmlAt(`${locale}/subscribe`);
@@ -202,7 +225,17 @@ for (const locale of ["zh-CN", "en"]) {
   );
   const index = JSON.parse(
     readFileSync(join(root, locale, "search-index.json"), "utf8"),
-  ) as { url: string; collection: string }[];
+  ) as { url: string; collection: string; section?: string; date: string }[];
+  const posts = index.filter((entry) =>
+    ["blog", "essays", "research"].includes(entry.collection) &&
+    entry.section !== "note" && entry.section !== "travel",
+  );
+  assert.deepEqual([...blogLinks].sort(), posts.map((entry) => entry.url).sort());
+  const dates = new Map(posts.map((entry) => [entry.url, entry.date]));
+  assert.deepEqual(blogLinks.map((url) => dates.get(url)), posts.map((entry) => entry.date));
+  if (locale === "zh-CN") {
+    assert.ok(blogLinks.includes("/zh-CN/blog/weekly-2026-12-26"));
+  }
   assert.ok(
     index.every(
       (entry) => entry.url.startsWith(`/${locale}/`) && pathExists(entry.url),

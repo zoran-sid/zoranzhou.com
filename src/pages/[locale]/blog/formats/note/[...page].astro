@@ -1,0 +1,24 @@
+---
+import NotesArchive from "../../../../../components/NotesArchive.astro";
+import { getWriting } from "../../../../../lib/writing";
+import { writingSection } from "../../../../../lib/content-policy";
+import { paginateEntries } from "../../../../../lib/pagination";
+import { locales } from "../../../../../i18n/utils";
+
+export async function getStaticPaths() {
+  const notes = (await getWriting()).filter(
+    (entry) => writingSection(entry) === "note",
+  );
+  return locales.flatMap((locale) =>
+    paginateEntries(
+      notes.filter((entry) => entry.data.lang === locale),
+      "/blog/formats/note",
+    ).map(({ param, ...props }) => ({
+      params: { locale, page: param },
+      props,
+    })),
+  );
+}
+---
+
+<NotesArchive {...Astro.props} />

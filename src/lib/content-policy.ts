@@ -22,7 +22,7 @@ export type WritingFormat = (typeof WRITING_FORMATS)[number];
 
 // Daily notes and travel itineraries have their own reading order and indexes.
 export function writingSection(entry: ContentRecord) {
-  const format = writingFormat(entry);
+  const format = entry.data.format;
   return format === "note" || format === "travel" ? format : "writing";
 }
 export function isArticle(entry: ContentRecord) {

@@ -9,8 +9,11 @@ const c = editorial(locale);
 const zh = locale === "zh-CN";
 const labels = {
   blog: c.writing,
-  essays: c.notes,
-  research: c.notebook,
+  writing: c.writing,
+  essays: c.writing,
+  research: c.writing,
+  note: zh ? "随记" : "Notes",
+  travel: zh ? "旅行攻略" : "Travel guides",
   projects: c.work,
   map: c.routes,
   lab: "WEB3 LAB",
@@ -42,7 +45,7 @@ const labels = {
   >
   <dialog
     class="search-dialog"
-    aria-label={zh ? "搜索文章" : "Search writing"}
+    aria-label={zh ? "站内搜索" : "Search the site"}
     data-search-dialog
   >
     <div class="search-heading">
@@ -90,6 +93,7 @@ const labels = {
     description: string;
     tags: string[];
     collection: string;
+    section?: string;
     url: string;
     date: string;
   }
@@ -189,7 +193,7 @@ const labels = {
           ) as HTMLAnchorElement;
           node.href = entry.url;
           node.querySelector("[data-result-kind]")!.textContent =
-            labels[entry.collection] ?? entry.collection;
+            labels[entry.section ?? entry.collection] ?? entry.collection;
           node.querySelector("[data-result-title]")!.textContent = entry.title;
           node.querySelector("[data-result-date]")!.textContent = entry.date;
           return node;

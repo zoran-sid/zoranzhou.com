@@ -15,7 +15,6 @@ import { getWriting, entryPath, displayDate } from "../lib/writing";
 import {
   isPublished,
   hasReadableBody,
-  writingCategory,
   writingFormat,
   writingSection,
   formatLabel,
@@ -52,18 +51,13 @@ const tocItems = (isNote || itinerary ? [] : headings).filter(
 const allWriting = (await getWriting(locale)).filter(
   (candidate) => writingSection(candidate) === section,
 );
-const sameCategory = (candidate: (typeof allWriting)[number]) =>
-  writingCategory(candidate) === writingCategory(entry);
 const related = allWriting
   .filter((candidate) => entryPath(candidate) !== entryPath(entry))
   .map((candidate) => ({
     entry: candidate,
-    score:
-      candidate.data.tags.filter((tag) =>
-        entry.data.tags.some((t) => t.toLowerCase() === tag.toLowerCase()),
-      ).length *
-        3 +
-      (sameCategory(candidate) ? 1 : 0),
+    score: candidate.data.tags.filter((tag) =>
+      entry.data.tags.some((t) => t.toLowerCase() === tag.toLowerCase()),
+    ).length,
   }))
   .filter((item) => item.score > 0)
   .sort(
@@ -73,22 +67,23 @@ const related = allWriting
   )
   .slice(0, 3)
   .map((item) => item.entry);
-const allInCollection = (
-  await getCollection(entry.collection as ContentCollection)
-)
-  .filter(
-    (candidate) =>
-      isPublished(candidate) &&
-      candidate.data.lang === locale &&
-      writingSection(candidate) === section &&
-      hasReadableBody(candidate),
-  )
-  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
-const index = allInCollection.findIndex(
-  (candidate) => candidate.slug === entry.slug,
+const adjacent =
+  entry.collection === "projects" || entry.collection === "photos"
+    ? (await getCollection(entry.collection as ContentCollection))
+        .filter(
+          (candidate) =>
+            isPublished(candidate) &&
+            candidate.data.lang === locale &&
+            writingSection(candidate) === section &&
+            hasReadableBody(candidate),
+        )
+        .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+    : allWriting;
+const index = adjacent.findIndex(
+  (candidate) => entryPath(candidate) === entryPath(entry),
 );
-const older = index >= 0 ? allInCollection[index + 1] : undefined;
-const newer = index > 0 ? allInCollection[index - 1] : undefined;
+const older = index >= 0 ? adjacent[index + 1] : undefined;
+const newer = index > 0 ? adjacent[index - 1] : undefined;
 const labels = {
   blog: c.writing,
   essays: c.writing,
@@ -166,7 +161,6 @@ const toc = tocItems.map((h) => {
       { "article-shell--note": isNote, "article-shell--itinerary": itinerary },
     ]}
     data-reading-format={writingFormat(entry)}
-    data-reading-category={writingCategory(entry)}
   >
     <article class="article-main" data-article-content>
       <header class="article-header mb-10">
@@ -187,23 +181,6 @@ const toc = tocItems.map((h) => {
         <div
           class="article-meta mt-6 flex flex-wrap items-center gap-x-3 gap-y-2"
         >
-          <span>
-            {formatLabel(entry, locale)}{
-              entry.data.maturity && (
-                <span>
-                  {" "}
-                  ·{" "}
-                  {
-                    {
-                      seed: locale === "zh-CN" ? "初步记录" : "Seed",
-                      growing: locale === "zh-CN" ? "持续整理" : "Growing",
-                      evergreen: locale === "zh-CN" ? "长期参考" : "Evergreen",
-                    }[entry.data.maturity]
-                  }
-                </span>
-              )
-            }
-          </span>
           <span>{entry.data.author}</span><time
             datetime={entry.data.date.toISOString()}
             >{displayDate(entry.data.date, locale)}</time

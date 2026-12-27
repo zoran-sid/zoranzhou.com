@@ -242,8 +242,8 @@ Taste 的调色库与真实案例研究用于比较方向；用户已否决其�
 ## Layout
 
 主站最大宽 76rem，长文为 42rem 正文和 14rem 目录，间距 5rem。
-首页开篇为 Zoran 署名和下方的两句自述。精选文章和点点滴滴共用 1.47 比 1 的双栏比例。精选文章左侧主文带简介，右侧两篇只显示类型、日期和标题。点点滴滴左侧展示贡嘎照片与图注，右侧放两篇近期随笔及旅行攻略入口。首页短标题仅用于导读，原文标题保留。项目只在有公开内容时出现。书架、跑步、观影与页脚保持原有布局。
-主导航提供文章、随记、生活、近况和关于我。展开菜单包含随笔、旅行攻略、摄影、书架和足迹。文章按年份及技术指南、研究分析、随笔三类组织。生活下的旅行攻略独立展示每日路线、沿途住宿和城际交通。
+首页开篇为 Zoran 署名和下方的两句自述。精选文章和点点滴滴共用 1.47 比 1 的双栏比例。精选文章左侧主文带简介，右侧两篇只显示日期和标题。点点滴滴左侧展示贡嘎照片与图注，右侧放两篇近期随笔及旅行攻略入口。首页短标题仅用于导读，原文标题保留。项目只在有公开内容时出现。书架、跑步、观影与页脚保持原有布局。
+主导航提供博客、随记、生活、近况和关于我。展开菜单包含旅行攻略、摄影、书架和足迹。博客按发布时间倒序排列，周记与其他博文共用一份单列目录。每行只显示完整标题，长标题自然换行。生活下的旅行攻略独立展示每日路线、沿途住宿和城际交通。
 
 
 断点为 640、768、900、1024、1280px，具体组件按内容选择。窄屏单列，目录折叠，代码与表格在阅读列内部滚动。装饰层使用绝对或固定定位，不参与排版和命中测试。
@@ -341,11 +341,10 @@ variation to the hops while retaining those landing positions. Serif/italic lett
 sans-serif o give the name character without loading additional fonts. This is an
 original typographic sequence inspired by the requested animated-film opening idea.
 
-The Garden links directly to Writing; a separate animated chevron opens a compact
-single-column directory with Blog, Essays, Library and Photography, without row icons.
-The mobile drawer has six links: Blog, Essays, Library, Photography, Now and About.
-Essays opens the existing `/blog/formats/essay` index. Projects and other collections
-stay in the full footer directory and relevant collection pages.
+Desktop and mobile navigation link to Blog, Notes, Life, Now and About.
+The Blog index lists post titles in reverse chronological order. The expanded menu
+links to Travel guides, Photographs, Library and Journeys. Projects and other
+collections remain in the footer directory and their collection pages.
 Language switching appears once, in the toolbar, including on narrow phones.
 Now is a dated writing/journey timeline; About is a public CV with
 sector-level employer descriptions. On phones, the existing toolbar stays at the top,
