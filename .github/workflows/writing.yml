@@ -1,0 +1,35 @@
+name: 整理博客和周记素材
+on:
+  schedule:
+    - cron: '37 19 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/content/**'
+      - 'tools/studio/sources.mjs'
+      - '.github/workflows/writing.yml'
+  workflow_run:
+    workflows: ['同步豆瓣书影音和游戏']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write
+concurrency: studio-writing
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: node --import tsx tools/studio/sources.mjs

@@ -10,7 +10,8 @@ import {
   jpeg,
   uid,
 } from "./media.mjs";
-const origin = "https://admin.zoranzhou.com";
+import { origin, saveDraft, call } from "./writing.mjs";
+import { consent } from "./mcp.mjs";
 const nonce = () => crypto.randomUUID();
 const cookie = (name, v, age) =>
   "__Host-" +
@@ -101,21 +102,35 @@ async function api(request, env, session) {
       check(file, "草稿已删除。");
       return { draft: await file.json(), etag: file.etag };
     }
-    case "save": {
-      const data = JSON.stringify(d.draft);
-      check(data.length <= 300000, "草稿过长。");
-      const ok = await vault.put(draftKey(d.draft.id), data, {
-        onlyIf: d.etag ? { etagMatches: d.etag } : { etagDoesNotMatch: "*" },
-        customMetadata: {
-          title: (d.draft.title || d.draft.row?.name || "未命名草稿").slice(
-            0,
-            100,
+    case "save":
+      return saveDraft(vault, d.draft, d.etag);
+    case "brief":
+      return call(env, "writing_brief", d);
+    case "ideas":
+      return call(env, "list_ideas", d);
+    case "idea":
+      return call(env, "capture_idea", d);
+    case "deleteIdea":
+      check(uid.test(d.id) && d.confirm === true);
+      await vault.delete("idea/" + d.id);
+      return {};
+    case "clients":
+      return (await env.OAUTH_PROVIDER.listUserGrants(env.OWNER)).items.map(
+        ({ id, metadata }) => ({
+          id,
+          name: metadata.name,
+          host: metadata.host,
+        }),
+      );
+    case "revoke":
+      check(
+        d.confirm === true &&
+          (await env.OAUTH_PROVIDER.listUserGrants(env.OWNER)).items.some(
+            (x) => x.id === d.id,
           ),
-        },
-      });
-      check(ok, "另一台设备已修改此稿。请复制内容后重新打开。");
-      return { etag: ok.etag };
-    }
+      );
+      await env.OAUTH_PROVIDER.revokeGrant(d.id, env.OWNER);
+      return {};
     case "discard": {
       const key = draftKey(d.id),
         f = await vault.get(key);
@@ -190,8 +205,30 @@ async function handle(request, env) {
       ?.split(/;\s*/)
       .find((v) => v.startsWith("__Host-" + name + "="))
       ?.split("=")[1];
-  if (path === "/login" && request.method === "GET") {
+  const session = get("login");
+  const active =
+    uid.test(session) &&
+    Number(await (await env.PRIVATE.get("session/" + session))?.text()) >
+      Date.now();
+  const connecting = path === "/authorize" && !active;
+  if ((path === "/login" || connecting) && request.method === "GET") {
     const state = nonce();
+    if (connecting) {
+      if (u.search.length > 6000 || !u.searchParams.has("client_id"))
+        return new Response(null, { status: 422 });
+      await env.OAUTH_KV.put("resume:" + state, "/authorize" + u.search, {
+        expirationTtl: 600,
+      });
+    }
+    const open = u.searchParams.get("open");
+    if (
+      !connecting &&
+      (open === "writing" ||
+        (open?.startsWith("draft/") && uid.test(open.slice(6))))
+    )
+      await env.OAUTH_KV.put("resume:" + state, "/#" + open, {
+        expirationTtl: 600,
+      });
     return redirect(
       "https://github.com/login/oauth/authorize?" +
         new URLSearchParams({
@@ -225,15 +262,22 @@ async function handle(request, env) {
     } catch {
       return loginError("暂时无法保存登录状态。请稍后重试。", 503);
     }
-    return redirect("/", cookie("login", id, age));
+    const resume = await env.OAUTH_KV.get("resume:" + state).catch(() => null);
+    return redirect(resume || "/", cookie("login", id, age));
   }
-  const session = get("login");
-  const active =
-    uid.test(session) &&
-    Number(await (await env.PRIVATE.get("session/" + session))?.text()) >
-      Date.now();
+  if (active && path === "/authorize") {
+    try {
+      return await consent(request, env);
+    } catch {
+      return loginError(
+        "连接请求已过期或格式不正确，请回到 AI 客户端重新连接。",
+        422,
+      );
+    }
+  }
   const asset = (name) => env.ASSETS.fetch(new Request(origin + name));
   if (
+    path === "/return.js" ||
     path === "/style.css" ||
     path === "/icon.svg" ||
     path === "/manifest.webmanifest"
@@ -322,6 +366,11 @@ export default {
       out.headers.set("Content-Type", "application/json; charset=utf-8");
     for (const [key, value] of Object.entries(headers))
       out.headers.set(key, value);
+    if (new URL(request.url).pathname === "/authorize")
+      out.headers.set(
+        "Content-Security-Policy",
+        headers["Content-Security-Policy"].replace("form-action 'self';", ""),
+      );
     return out;
   },
   scheduled(event, env, ctx) {

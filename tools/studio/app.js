@@ -138,6 +138,7 @@ function show(s, v) {
 async function home(v) {
   show(
     title("今天想记录什么？") +
+      link("#writing", "AI 写作", "记一句灵感、整理周记素材、连接 AI") +
       menu([
         ["#new/blog", "写博客"],
         ["#new/weekly", "写周记"],
@@ -819,6 +820,7 @@ async function route() {
   show("<p>正在读取…</p>", v);
   const id = uuid();
   if (!page) return home(v);
+  if (page === "writing") return writing(v);
   if (page === "history") return history(v);
   if (page === "track" || page === "photo") return media(page, arg, v);
   if (page === "new" && ["blog", "travel", "weekly"].includes(arg)) {
@@ -926,3 +928,171 @@ bind("#exit", async () => {
   location.replace("/");
 });
 go();
+
+async function writing(v) {
+  if (
+    !show(
+      title("AI 写作") +
+        input(
+          "灵感箱 · 私密保存",
+          "idea",
+          "",
+          "area",
+          'maxlength="4000" placeholder="可以用键盘上的麦克风，说说今天哪件事值得写下来。"',
+        ) +
+        '<button class="primary" id="capture">记下来</button><section id="ideas"></section>' +
+        '<h2>周记素材</h2><section id="brief">正在整理近七天的记录…</section>' +
+        '<h2>连接写作助手</h2><p>在支持远程 MCP 的 AI 客户端中添加以下地址。登录 GitHub 后，核对客户端和返回地址，选择「允许写作」。</p><code id="endpoint">https://admin.zoranzhou.com/mcp</code> <button id="copyEndpoint">复制地址</button>' +
+        '<p class="muted">连接后可在对话里说「帮我从这周的记录里挑一个故事，先问我一个问题」。AI 能读写灵感和草稿，公开发布需要你在这里预览确认。</p><section id="connections"></section>',
+      v,
+    )
+  )
+    return;
+  const box = $("#ideas"),
+    area = $('[name="idea"]'),
+    briefBox = $("#brief"),
+    connections = $("#connections");
+  const copy = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      msg("已复制");
+    } catch {
+      window.prompt("请长按复制", text);
+    }
+  };
+  bind("#copyEndpoint", () => copy($("#endpoint").textContent));
+  async function ideas(offset = 0) {
+    const { items, next } = await api("ideas", { offset });
+    box.innerHTML =
+      (items
+        .map(
+          (x) =>
+            '<div class="line"><span>' +
+            esc(x.text) +
+            "<small>" +
+            esc(stamp(x.at)) +
+            '</small></span><button data-remove="' +
+            esc(x.id) +
+            '" class="danger">删除</button></div>',
+        )
+        .join("") ||
+        '<p class="muted">用手机或 AI 记下的灵感会出现在这里。</p>') +
+      (offset ? '<button id="newer">上一页</button>' : "") +
+      (next ? '<button id="older">下一页</button>' : "");
+    for (const b of box.querySelectorAll("[data-remove]"))
+      b.onclick = () =>
+        run(async () => {
+          if (!confirm("删除这条私人灵感？")) return;
+          await api("deleteIdea", { id: b.dataset.remove, confirm: true });
+          await ideas();
+        }, b);
+    if (v !== version) return;
+    if (next) bind("#older", () => ideas(next));
+    if (offset) bind("#newer", () => ideas(offset - 8));
+  }
+  bind("#capture", async () => {
+    const text = area.value.trim();
+    if (!text) throw Error("先写一句话。");
+    await api("idea", { text });
+    if (area.value.trim() === text) area.value = "";
+    msg("已保存到灵感箱");
+    await ideas();
+  });
+  async function clients() {
+    const rows = await api("clients");
+    connections.innerHTML =
+      rows
+        .map(
+          (x) =>
+            '<div class="line"><span>' +
+            esc(x.name) +
+            "<small>" +
+            esc(x.host) +
+            '</small></span><button data-revoke="' +
+            esc(x.id) +
+            '" class="danger">断开</button></div>',
+        )
+        .join("") || "<small>暂未连接 AI。</small>";
+    for (const b of connections.querySelectorAll("[data-revoke]"))
+      b.onclick = () =>
+        run(async () => {
+          if (!confirm("撤销这个客户端的写作权限？")) return;
+          await api("revoke", { id: b.dataset.revoke, confirm: true });
+          b.closest(".line").remove();
+          msg("已撤销，请在客户端移除旧连接。");
+        }, b);
+  }
+  async function loadBrief() {
+    const b = await api("brief");
+    if (v !== version) return;
+    const lines = b.items.map((x) =>
+      [
+        x.date,
+        x.kind,
+        x.title,
+        x.status,
+        x.rating && x.rating + "/5",
+        x.dateSource,
+        x.url,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+    const links = b.leads.map(
+      (x) => x.date + " " + x.publisher + " " + x.title + " " + x.url,
+    );
+    const prompt = [
+      "帮我准备《" +
+        b.suggestedTitle +
+        "》。先选一个最值得写的细节，问我一个具体问题，等我回答再写 Markdown 草稿。",
+      b.guide,
+      "香港时间 " + b.start + " 至 " + b.end,
+      "公开记录",
+      ...lines,
+      "待核实的外部选题",
+      ...links,
+      b.previous
+        ? "上一篇的语气参考 " + b.previous.excerpt + " " + b.previous.url
+        : "",
+    ].join("\n");
+    briefBox.innerHTML =
+      "<small>" +
+      esc(
+        b.start +
+          " 至 " +
+          b.end +
+          " · 站内 " +
+          b.total +
+          " 条 · 索引更新于 " +
+          stamp(b.at),
+      ) +
+      "</small>" +
+      (b.unavailable.length
+        ? '<p class="muted">暂缺 ' + esc(b.unavailable.join("、")) + "</p>"
+        : "") +
+      (lines.length
+        ? b.items
+            .slice(0, 5)
+            .map(
+              (x) =>
+                '<div class="line"><span>' +
+                esc(x.title) +
+                "</span><small>" +
+                esc(x.kind + " · " + x.date.slice(5)) +
+                "</small></div>",
+            )
+            .join("")
+        : "<p>近七天暂无公开记录，可以从灵感箱里挑一件事写。</p>") +
+      '<details><summary>查看将要复制的内容</summary><textarea readonly rows="10">' +
+      esc(prompt) +
+      '</textarea></details><p class="muted">没有连接 MCP 时，可复制到手机里的 AI。仅含公开素材和写作提示，不含灵感与草稿。</p><button id="copyBrief" class="primary">复制写作素材</button>　<a href="#new/weekly">写周记</a>';
+    bind("#copyBrief", () => copy(prompt));
+  }
+  await Promise.all([
+    ideas(),
+    clients(),
+    loadBrief().catch((e) => {
+      briefBox.textContent = e.message;
+    }),
+  ]);
+}

@@ -51,6 +51,7 @@
     "@astrojs/mdx": "^4.0.0",
     "@astrojs/rss": "^4.0.0",
     "@astrojs/sitemap": "^3.0.0",
+    "@cloudflare/workers-oauth-provider": "1.5.0",
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource-variable/jetbrains-mono": "^5.2.8",
     "@fontsource/lato": "^5.3.0",
@@ -59,6 +60,8 @@
     "@waline/client": "3.16.1",
     "astro": "^5.0.0",
     "fuse.js": "^7.0.0",
+    "github-slugger": "2.0.0",
+    "jose": "6.3.1",
     "maplibre-gl": "^5.24.0",
     "medium-zoom": "^1.1.0",
     "rehype-autolink-headings": "^7.0.0",
@@ -72,6 +75,7 @@
     "tailwindcss": "^4.0.0"
   },
   "devDependencies": {
+    "fast-xml-parser": "5.9.3",
     "fflate": "^0.8.3",
     "prettier": "^3.0.0",
     "prettier-plugin-astro": "^0.14.0",

@@ -310,3 +310,18 @@ svg {
     font-size: 1.8rem;
   }
 }
+#ideas .line span {
+  white-space: pre-wrap;
+}
+#brief details {
+  margin-block: 1rem;
+}
+#brief textarea {
+  min-height: 15rem;
+}
+#endpoint {
+  font-size: 0.9rem;
+}
+.signin form button {
+  padding-inline: 1rem;
+}

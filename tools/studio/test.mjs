@@ -125,6 +125,8 @@ function bucket() {
         ...opts,
         body: value,
         arrayBuffer: async () => value,
+        text: async () => value,
+        json: async () => JSON.parse(value),
       };
       map.set(key, file);
       return file;
@@ -208,4 +210,101 @@ test("no anonymous draft, image, or media reads and no cross-origin updates", as
     ).status,
     403,
   );
+});
+
+import { call, tools } from "./writing.mjs";
+import { source, archive } from "./sources.mjs";
+import { allowed } from "./ingest.mjs";
+import { allowedRedirect } from "./mcp.mjs";
+test("MCP isolates ideas, rejects stale revisions and never accepts publishing arguments", async () => {
+  const env = { PRIVATE: bucket() };
+  const args = { title: "周记", body: "第一稿", kind: "weekly" };
+  await call(env, "capture_idea", { text: "一句口述" });
+  assert.equal((await call(env, "list_ideas")).items[0].text, "一句口述");
+  const { id, etag } = await call(env, "save_draft", args);
+  assert.equal((await call(env, "list_drafts")).items.length, 1);
+  const updated = await call(env, "save_draft", {
+    ...args,
+    id,
+    etag,
+    body: "第二稿",
+  });
+  assert.match(updated.url, /#draft/);
+  await assert.rejects(call(env, "save_draft", { ...args, id, etag }), /版本/);
+  assert.equal((await call(env, "read_draft", { id })).draft.body, "第二稿");
+  for (const extra of [
+    { confirm: true },
+    { path: "src/content/media.md" },
+    { kind: "settings" },
+    { id },
+    { slug: "../index" },
+  ])
+    await assert.rejects(call(env, "save_draft", { ...args, ...extra }));
+  assert.ok(tools.every((t) => !/(publish|delete|discard|undo)/.test(t.name)));
+});
+test("Hong Kong weekly brief excludes drafts, location, private notes, hidden photos and out-of-range sources", async () => {
+  const env = { PRIVATE: bucket(), MEDIA: bucket() };
+  const make = (flag) =>
+    source(
+      "blog",
+      "File name.md",
+      "\uFEFF---\ntitle: Example\ndate: 2026-12-20T16:01:00Z\n" +
+        flag +
+        "\n---\nHi<!--secret-->",
+    );
+  for (const flag of [
+    "draft: true",
+    "published: false",
+    "format: essay",
+    "publication: draft",
+  ])
+    assert.equal(make(flag), undefined);
+  const x = make("publication: approved");
+  assert.equal(x.date, "2026-12-21");
+  assert.equal(x.body, "Hi");
+  await env.PRIVATE.put(
+    "writing/index",
+    JSON.stringify({
+      entries: [x, { ...x, date: "2026-12-20", title: "secret" }],
+      links: [],
+    }),
+  );
+  await call(env, "capture_idea", { text: "secret" });
+  for (const key of ["a", "b"])
+    await env.MEDIA.put("photography/v1/" + key.repeat(64) + ".jpg", "", {
+      customMetadata: {
+        date: x.date,
+        title: key === "a" ? "secret" : "ok",
+        location: "secret",
+        withdrawn: key === "a" ? "true" : "",
+      },
+    });
+  const b = await call(env, "writing_brief", { end: "2026-12-27" });
+  assert.equal(b.items.length, 2);
+  assert.doesNotMatch(JSON.stringify(b), /secret/);
+  assert.equal((await call(env, "read_article", { url: x.url })).body, "Hi");
+  await assert.rejects(
+    call(env, "read_article", { url: "https://example.org" }),
+  );
+});
+test("archive follows canonical paths and strips ticket and route metadata", async () => {
+  const rows = await archive();
+  assert.ok(rows.some((x) => x.url.endsWith("/zh-CN/blog/building-blog/")));
+  assert.ok(rows.some((x) => x.kind === "随记"));
+  assert.ok(rows.some((x) => x.kind === "票根"));
+  assert.ok(!rows.some((x) => x.coordinates || x.details || x.photos));
+});
+test("only the main repository workflow and supported OAuth destinations qualify", () => {
+  const p = {
+    repository_id: "1111752542",
+    repository_owner_id: "109023211",
+    ref: "refs/heads/main",
+    workflow_ref:
+      "zoran-sid/zoranzhou.com/.github/workflows/writing.yml@refs/heads/main",
+    event_name: "push",
+  };
+  assert.ok(allowed(p));
+  for (const k of Object.keys(p)) assert.ok(!allowed({ ...p, [k]: "other" }));
+  assert.ok(allowedRedirect("https://claude.ai/api/mcp/auth_callback"));
+  assert.ok(!allowedRedirect("https://example.org/"));
 });

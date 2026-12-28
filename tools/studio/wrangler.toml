@@ -1,5 +1,6 @@
 name = "zoran-studio"
-main = "worker.mjs"
+main = "gateway.mjs"
+compatibility_flags = ["global_fetch_strictly_public"]
 compatibility_date = "2026-06-29"
 workers_dev = false
 preview_urls = false
@@ -20,3 +21,7 @@ bucket_name = "blog-storage"
 
 [triggers]
 crons = ["20 19 * * *"]
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "0448698d06b647869e0d9a078ef5bf71"

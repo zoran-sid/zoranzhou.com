@@ -12,7 +12,7 @@ export const article =
 const genres = ["blog", "weekly", "travel"];
 const bookStatus = ["read", "reading", "want-to-read", "on-hold", "dropped"];
 function unpack(text) {
-  const m = text.match(/^---\r?\n([\s\S]+?)\r?\n---\r?\n([\s\S]*)$/);
+  const m = text.replace(/^\uFEFF/, "").match(/^---\r?\n([\s\S]+?)\r?\n---\r?\n([\s\S]*)$/);
   check(m, "该文件使用特殊格式，请从 GitHub 编辑。");
   return { data: parse(m[1]), body: m[2].trim() };
 }
