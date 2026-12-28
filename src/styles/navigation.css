@@ -244,8 +244,9 @@
   }
 }
 @media (max-width: 1023px) {
-  .site-header[data-site-header] {
+  .site-body .site-header[data-site-header] {
     position: sticky;
+    background: var(--browser-surface);
   }
   .site-nav {
     padding-top: env(safe-area-inset-top);

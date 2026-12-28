@@ -5,11 +5,10 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import HeroSection from "../../components/HeroSection.astro";
 import LibraryShelf from "../../components/LibraryShelf.astro";
 import HomeActivities from "../../components/HomeActivities.astro";
-import LifeFeature from "../../components/LifeFeature.astro";
+import HomeProfile from "../../components/HomeProfile.astro";
 import { getCollection } from "astro:content";
 import {
   getWriting,
-  isJourney,
   entryPath,
   highlight,
   shortDate,
@@ -18,7 +17,6 @@ import { homeStories, loadCounts, type Story } from "../../lib/featured";
 import {
   isPublished,
   isArticle,
-  writingFormat,
 } from "../../lib/content-policy";
 import { editorial } from "../../i18n/editorial";
 import { locales, localizePath, type Locale } from "../../i18n/utils";
@@ -29,9 +27,8 @@ export async function getStaticPaths() {
 const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const c = editorial(locale);
 const writing = await getWriting(locale);
-// The Gongga article is already linked from the homepage photograph.
 const stories: Story[] = writing
-  .filter((entry) => isArticle(entry) && !isJourney(entry))
+  .filter(isArticle)
   .map((entry) => {
     const { title, summary } = highlight(entry);
     return {
@@ -40,7 +37,6 @@ const stories: Story[] = writing
       path: entryPath(entry),
       date: entry.data.date.toISOString(),
       displayDate: shortDate(entry.data.date),
-      journal: writingFormat(entry) === "essay",
     };
   });
 const counts =
@@ -149,7 +145,7 @@ const jsonld = {
       </section>
     )
   }
-  <LifeFeature locale={locale} exclude={selected.map((story) => story.path)} />
+  <HomeProfile locale={locale} />
   <LibraryShelf locale={locale} />
   <HomeActivities locale={locale} />
   <script>

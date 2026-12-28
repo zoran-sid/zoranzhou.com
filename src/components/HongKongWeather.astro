@@ -1,0 +1,127 @@
+---
+const zh = Astro.currentLocale === "zh-CN";
+---
+
+<a
+  class="weather"
+  data-weather
+  href={zh
+    ? "https://www.hko.gov.hk/sc/index.html"
+    : "https://www.hko.gov.hk/en/index.html"}
+>
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    aria-hidden="true"
+  >
+    <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"></path><circle
+      cx="12"
+      cy="10"
+      r="2.6"></circle>
+  </svg>
+  {zh ? "香港" : "Hong Kong"}<span></span>
+</a>
+<script>
+  // Hong Kong Observatory weather icon codes, including the lunar night variants.
+  const descriptions: Record<number, [string, string]> = {
+    50: ["晴朗", "Sunny"],
+    51: ["部分时间有阳光", "Sunny periods"],
+    52: ["短暂时间有阳光", "Sunny intervals"],
+    53: ["间晴，有几阵骤雨", "Sun and a few showers"],
+    54: ["短暂有阳光，有骤雨", "Sun and showers"],
+    60: ["多云", "Cloudy"],
+    61: ["阴天", "Overcast"],
+    62: ["小雨", "Light rain"],
+    63: ["有雨", "Rain"],
+    64: ["大雨", "Heavy rain"],
+    65: ["雷暴", "Thunderstorms"],
+    70: ["天晴", "Fine"],
+    77: ["大致天晴", "Mainly fine"],
+    80: ["有风", "Windy"],
+    81: ["干燥", "Dry"],
+    82: ["潮湿", "Humid"],
+    83: ["有雾", "Fog"],
+    84: ["薄雾", "Mist"],
+    85: ["烟霞", "Haze"],
+    90: ["炎热", "Hot"],
+    91: ["温暖", "Warm"],
+    92: ["清凉", "Cool"],
+    93: ["寒冷", "Cold"],
+  };
+  const link = document.querySelector<HTMLAnchorElement>("[data-weather]");
+  if (link) {
+    const zh = document.documentElement.lang.startsWith("zh");
+    const value = link.querySelector("span")!;
+    let updated = 0;
+    async function refresh(anchor: HTMLAnchorElement) {
+      if (document.hidden || Date.now() - updated < 300000) return;
+      updated = Date.now();
+      try {
+        const response = await fetch("/api/weather", {
+          credentials: "omit",
+          signal: AbortSignal.timeout(6000),
+        });
+        if (!response.ok) throw Error();
+        const { temperature, icon, observed } = await response.json();
+        if (
+          !Number.isFinite(temperature) ||
+          !Number.isFinite(observed) ||
+          Date.now() - observed > 95 * 60000
+        )
+          throw Error();
+        const sky =
+          descriptions[icon >= 70 && icon < 77 ? 70 : icon]?.[zh ? 0 : 1];
+        const time = new Date(observed).toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "Asia/Hong_Kong",
+        });
+        value.textContent = [temperature + "°C", sky]
+          .filter(Boolean)
+          .join(" · ");
+        anchor.title =
+          (zh ? "香港天文台 · " : "Hong Kong Observatory · ") + time + " HKT";
+        anchor.setAttribute(
+          "aria-label",
+          anchor.textContent + " · " + anchor.title,
+        );
+      } catch {
+        value.textContent = "";
+        anchor.removeAttribute("title");
+        anchor.removeAttribute("aria-label");
+      }
+    }
+    const update = () => void refresh(link);
+    update();
+    const timer = setInterval(update, 300000);
+    document.addEventListener("visibilitychange", update);
+    document.addEventListener(
+      "astro:before-swap",
+      () => {
+        clearInterval(timer);
+        document.removeEventListener("visibilitychange", update);
+      },
+      { once: true },
+    );
+  }
+</script>
+<style>
+  .weather {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font: 0.875rem/1.5 var(--font-ui);
+    color: var(--muted);
+  }
+  .weather svg {
+    color: var(--garden-green);
+    flex: none;
+  }
+  span:not(:empty)::before {
+    content: "· ";
+  }
+</style>

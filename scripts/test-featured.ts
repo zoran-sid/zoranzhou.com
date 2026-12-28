@@ -11,7 +11,6 @@ const stories = Array.from({ length: 6 }, (_, i): Story => ({
   displayDate: String(i),
   title: "Story " + i,
   summary: "Story summary " + i,
-  journal: i % 2 === 0,
 }));
 
 test("no activity gives newest posts, then views and discussion can elevate older ones", () => {
@@ -26,8 +25,7 @@ test("no activity gives newest posts, then views and discussion can elevate olde
     now,
   );
   assert.deepEqual(picks.selected, [stories[4], stories[0], stories[5]]);
-  assert.deepEqual(picks.journal, [stories[2]]);
-  assert.deepEqual(homeStories([], {}, now), { selected: [], journal: [] });
+  assert.deepEqual(homeStories([], {}, now), { selected: [] });
 });
 
 test("Waline uses comma-separated view paths and repeated comment URLs in bounded batches", async (t) => {
@@ -159,7 +157,7 @@ test("one visible reading after 8 seconds, no hidden, preview or rapid duplicate
   assert.equal(fetcher.mock.callCount(), 1);
 });
 
-test("a change in live readership updates the lead and removes it from Little moments", async (t) => {
+test("a change in live readership updates the lead without a separate journal", async (t) => {
   function card(story: Story, lead = false) {
     const link = {
       href: story.path,
@@ -178,16 +176,11 @@ test("a change in live readership updates the lead and removes it from Little mo
     };
   }
   const grid = [card(stories[0], true), card(stories[1]), card(stories[2])];
-  const rows = [card(stories[4])];
-  const entries = {
-    matches: () => false,
-    querySelectorAll: () => rows,
-    querySelector: () => null,
-  };
   const root = {
     dataset: { locale: "zh-CN", stories: JSON.stringify(stories) },
     matches: () => false,
     querySelectorAll: () => grid,
+    querySelector: () => null,
     getBoundingClientRect: () => ({ top: 90 }),
   };
   const cache = new Map<string, string>();
@@ -195,10 +188,6 @@ test("a change in live readership updates the lead and removes it from Little mo
     sessionStorage: {
       getItem: (key: string) => cache.get(key) ?? null,
       setItem: (key: string, value: string) => cache.set(key, value),
-    },
-    document: {
-      querySelector: (s: string) =>
-        s.startsWith("#on-the-road") ? entries : null,
     },
   });
   const requests = t.mock.method(globalThis, "fetch", async (url: URL) =>
@@ -212,7 +201,7 @@ test("a change in live readership updates the lead and removes it from Little mo
   await refreshHome(root as unknown as HTMLElement);
   assert.equal(grid[0].link.href, stories[4].path);
   assert.equal(grid[0].summary.textContent, stories[4].summary);
-  assert.equal(rows[0].link.href, stories[2].path);
+  assert.equal(new Set(grid.map(item => item.link.href)).size, 3);
   await refreshHome(root as unknown as HTMLElement);
   assert.equal(
     requests.mock.callCount(),

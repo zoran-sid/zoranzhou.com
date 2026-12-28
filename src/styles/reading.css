@@ -1,3 +1,7 @@
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-400-italic.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+
 .article-shell {
   display: grid;
   grid-template-columns: minmax(0, 42rem) 14rem;
@@ -433,5 +437,52 @@ html:lang(zh-HK) .article-description {
   html:lang(zh-HK) .article-prose {
     font-size: 1.02rem;
     line-height: 1.9;
+  }
+}
+
+/* Match paragraph measure and rhythm without changing notes, guides or UI. */
+.article-shell--blog {
+  grid-template-columns: minmax(0, 44.625rem) 14rem;
+}
+html .article-shell--blog .article-prose {
+  font-family:
+    "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+    "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  text-autospace: normal;
+  --font-prose-leading: 1.8;
+  line-height: var(--font-prose-leading);
+}
+.article-shell--blog .article-prose > p {
+  max-width: none;
+  margin-block: 1.1em;
+}
+.article-shell--blog .article-prose blockquote p + p {
+  margin-top: 0.85em;
+}
+.article-shell--blog .article-prose h2 {
+  margin-top: 2.1em;
+}
+.article-shell--blog .article-prose h3 {
+  margin-top: 1.8em;
+}
+.article-shell--blog
+  .article-prose:lang(zh)
+  :is(p, li):not(figure *, table *, figcaption *) {
+  text-align: justify;
+  text-align-last: start;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+@media (min-width: 640px) and (max-width: 1279px) {
+  .article-shell--blog {
+    width: min(calc(100% - 3rem), 44.625rem);
+  }
+}
+@media (max-width: 720px) {
+  html .article-shell--blog .article-prose {
+    font-size: 1rem;
+    --font-prose-leading: 1.75;
   }
 }

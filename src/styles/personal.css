@@ -228,3 +228,18 @@
     left: calc(-1.5rem - 5px);
   }
 }
+
+.past-years {
+  margin-block: -1.5rem 2rem;
+  border-bottom: 1px solid var(--line);
+}
+.past-years summary {
+  padding-block: 1rem;
+  cursor: pointer;
+  color: var(--accent);
+}
+.past-years .experience-timeline,
+.past-years .qualification-list {
+  max-width: 42rem;
+  margin: 1rem auto 2rem;
+}

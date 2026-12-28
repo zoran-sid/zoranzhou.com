@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/", "/api/photography", "/api/journeys"],
+  "include": ["/", "/api/photography", "/api/journeys", "/api/weather"],
   "exclude": []
 }

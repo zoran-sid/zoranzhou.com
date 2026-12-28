@@ -22,7 +22,7 @@ type Destination = {
   href: string;
   description: string;
 };
-// Five direct destinations in the toolbar.
+// Direct destinations in the toolbar.
 const items: Destination[] = [
   {
     key: "writing",
@@ -46,15 +46,9 @@ const items: Destination[] = [
   },
   {
     key: "now",
-    label: zh ? "近况" : "Now",
+    label: zh ? "时间线" : "Timeline",
     href: "/now",
     description: zh ? "最近在学、在写的东西" : "What I'm learning and writing",
-  },
-  {
-    key: "about",
-    label: zh ? "关于我" : "About",
-    href: "/about",
-    description: zh ? "经历与联系方式" : "Background and contact",
   },
 ];
 // The expand button offers a short, curated set of pages one level deeper.

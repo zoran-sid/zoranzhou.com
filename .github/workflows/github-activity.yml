@@ -1,0 +1,30 @@
+name: 同步首页 GitHub 活动
+on:
+  schedule:
+    - cron: '27 16 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: github-activity
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: 更新年度公开贡献、获星和语言统计
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/github-activity.mjs
+          git add -- src/data/github-activity.json
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "更新首页年度贡献、活跃趋势、获星和项目语言占比"
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:main

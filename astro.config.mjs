@@ -10,25 +10,29 @@ import headingLevels from "./src/lib/markdown/heading-levels.mjs";
 import walineLikePlugin from "./scripts/waline-like-plugin.mjs";
 
 // Keep old archive bookmarks working without changing individual post URLs.
-const blogRedirects = Object.fromEntries(
-  ["zh-CN", "en"].flatMap((locale) =>
-    [
-      "essays",
-      "research",
-      "blog/formats/guide",
-      "blog/formats/research",
-      "blog/formats/essay",
-      "blog/topics/technology",
-      "blog/topics/research",
-      "blog/topics/life",
-    ].map((path) => ["/" + locale + "/" + path, "/" + locale + "/blog"]),
+const redirects = {
+  "/zh-CN/about": "/zh-CN/now",
+  "/en/about": "/en/now",
+  ...Object.fromEntries(
+    ["zh-CN", "en"].flatMap((locale) =>
+      [
+        "essays",
+        "research",
+        "blog/formats/guide",
+        "blog/formats/research",
+        "blog/formats/essay",
+        "blog/topics/technology",
+        "blog/topics/research",
+        "blog/topics/life",
+      ].map((path) => ["/" + locale + "/" + path, "/" + locale + "/blog"]),
+    ),
   ),
-);
+};
 
 export default defineConfig({
   site: "https://zoranzhou.com",
 
-  redirects: blogRedirects,
+  redirects,
   integrations: [
     mdx({
       syntaxHighlight: false,
@@ -71,11 +75,9 @@ export default defineConfig({
     }),
     sitemap({
       filter: (page) =>
-        !Object.hasOwn(
-          blogRedirects,
-          new URL(page).pathname.replace(/\/$/, ""),
-        ) &&
-        !page.includes("/map/import") && !page.includes("/map/track") &&
+        !Object.hasOwn(redirects, new URL(page).pathname.replace(/\/$/, "")) &&
+        !page.includes("/map/import") &&
+        !page.includes("/map/track") &&
         !page.includes("/404") &&
         !page.endsWith("/404/") &&
         // Exclude root redirect page

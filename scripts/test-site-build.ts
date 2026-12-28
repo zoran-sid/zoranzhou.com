@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { parseMediaList } from "../src/lib/media/list";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import activity from "../src/data/github-activity.json";
 const root = join(process.cwd(), "dist");
 assert.ok(existsSync(root), "Run npm run build first");
 const files = (directory: string): string[] =>
@@ -67,8 +68,10 @@ for (const file of htmlFiles) {
     }
   }
   const [, locale, ...parts] = path.split("/");
-  if (legacyArchives.includes(parts.slice(0, -1).join("/"))) {
-    assert.ok(html.includes('content="0;url=/' + locale + '/blog"'), path);
+  const section = parts.slice(0, -1).join("/");
+  if (section === "about" || legacyArchives.includes(section)) {
+    const destination = section === "about" ? "now" : "blog";
+    assert.ok(html.includes(`content="0;url=/${locale}/${destination}"`), path);
     assert.ok(html.includes('name="robots" content="noindex"'), path);
   } else {
     assert.equal((html.match(/<h1\b/g) ?? []).length, 1, path + ": one page title");
@@ -107,7 +110,7 @@ for (const locale of ["zh-CN", "en"]) {
   assert.ok(!home.includes("hero-radar"));
   const selected = home.slice(
     home.indexOf('id="selected"'),
-    home.indexOf("life-feature"),
+    home.indexOf('id="whoami"'),
   );
   assert.ok(selected.includes("data-stories="));
   assert.ok(
@@ -142,10 +145,20 @@ for (const locale of ["zh-CN", "en"]) {
   }
   const featured = [...picks.matchAll(/<h3>\s*<a href="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(new Set(featured).size, 3);
-  const moments = home.slice(home.indexOf('id="on-the-road"')).split("</section>")[0];
+  assert.ok(!home.includes('id="on-the-road"'));
+  assert.ok(htmlAt(locale + "/life").includes('id="on-the-road"'));
+  assert.ok(home.indexOf('id="whoami"') > home.indexOf('id="selected"'));
+  assert.ok(home.indexOf('id="whoami"') < home.indexOf('id="library"'));
+  assert.ok(home.includes("Pattern of life"));
+  assert.ok(home.includes('href="https://github.com/zoran-sid"'));
+  assert.equal((home.match(/data-label="[^"]+ · [0-9,]+ (?:次贡献|contributions?)"/g) ?? []).length, Math.ceil((activity.counts.length + new Date(activity.start).getUTCDay()) / 7));
+  assert.ok(home.includes('data-weather') && home.includes('https://www.hko.gov.hk/'));
+  assert.equal((home.match(/data-level="[0-4]"/g) ?? []).length, activity.counts.length);
+  assert.ok(home.includes(locale === "zh-CN" ? "最长连续活跃" : "Longest streak"));
+  assert.ok(!home.includes('href="/' + locale + '/about"'));
   for (const path of featured) {
     assert.ok(blogLinks.includes(path), path + " is a public blog post");
-    assert.ok(!moments.includes('href="' + path + '"'), "Home stories are unique");
+    assert.ok(htmlAt(path).includes("article-shell--blog"));
   }
   for (const path of blogLinks) {
     assert.ok(htmlAt(path).includes('data-reading-path="' + path + '"'), path);
@@ -156,7 +169,7 @@ for (const locale of ["zh-CN", "en"]) {
   if (locale === "zh-CN") {
     assert.equal((guide.match(/<details\b[^>]*class="day"/g) ?? []).length, 8);
     assert.ok(guide.includes("沿途住宿") && guide.includes("城际交通"));
-    assert.ok(home.includes("贡嘎雪山与苹果园"));
+    assert.ok(htmlAt("zh-CN/life").includes("贡嘎雪山与苹果园"));
     assert.ok(!home.includes("taiwan-seven-days-2026"));
     assert.match(htmlAt("zh-CN/blog/taiwan-seven-days-2026"), /data-reading-format="travel"/);
   }
@@ -203,9 +216,12 @@ for (const locale of ["zh-CN", "en"]) {
   assert.ok(home.includes('class="subscribe-pill"'));
   assert.ok(home.includes('class="hero-ball"'));
   const about = htmlAt(`${locale}/about`);
+  const timeline = htmlAt(locale + "/now");
+  assert.ok(about.includes("/" + locale + "/now"));
+  assert.ok(timeline.includes("experience-timeline"));
   assert.ok(
     !/Volkswagen|Huawei Global|Sangfor|State Grid|6959 6879|HF1|HF2/.test(
-      about,
+      home + timeline,
     ),
     "Private CV details stay out of the public profile",
   );
@@ -343,7 +359,7 @@ for (const locale of ["zh-CN", "en"]) {
   assert.match(track, /name="robots" content="noindex"/);
 }
 const routing = JSON.parse(readFileSync(join(root, "_routes.json"), "utf8"));
-assert.deepEqual(routing.include, ["/", "/api/photography", "/api/journeys"]);
+assert.deepEqual(routing.include, ["/", "/api/photography", "/api/journeys", "/api/weather"]);
 console.log(
   `PASS: ${htmlFiles.length} built pages, internal links, metadata, bilingual search/RSS, Lab isolation and production boundaries`,
 );

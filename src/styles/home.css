@@ -91,7 +91,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.25em 0.95em;
-  margin-bottom: 0.65em;
+  margin-bottom: 0.4em;
 }
 .field-journal .field-journal__label {
   color: var(--garden-green);
@@ -111,16 +111,16 @@
   letter-spacing: -0.017em;
 }
 .selected-story--lead p {
-  margin: 0.95em 0 0;
+  margin: 0.7em 0 0;
   max-width: 24em;
   color: var(--muted);
   font-size: clamp(1rem, 1.66vw, 1.0625rem);
-  line-height: 1.9;
+  line-height: 1.75;
 }
 .selected-story:nth-child(3) {
-  margin-top: clamp(1.125rem, 2.55vw, 1.75rem);
+  margin-top: clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--line);
-  padding-top: clamp(1.125rem, 2.55vw, 1.75rem);
+  padding-top: clamp(1rem, 2vw, 1.25rem);
 }
 .field-journal__photograph {
   margin: 0;
@@ -160,14 +160,14 @@
   }
   .home-columns {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 1.5rem;
+    row-gap: 1.25rem;
   }
   .selected-story h3 {
     max-width: 100%;
     text-wrap: pretty;
   }
   .selected-story--lead {
-    padding-bottom: 1.5rem;
+    padding-bottom: 1.25rem;
     border-bottom: 1px solid var(--line);
     grid-row: auto;
   }
@@ -418,4 +418,39 @@
   .running-symbol {
     left: 0.1rem;
   }
+}
+
+/* Keep the Life archive's original spacing. */
+#selected,
+#whoami,
+#whoami ~ :is(.library-shelf, .home-activities) {
+  padding-block: clamp(1.75rem, 3.6vw, 3rem);
+}
+#selected .home-heading,
+#whoami .home-heading,
+#whoami ~ .library-shelf .section-head {
+  margin-bottom: clamp(1rem, 2.1vw, 1.6rem);
+}
+#whoami ~ .library-shelf .section-head {
+  flex-flow: row wrap;
+  align-items: baseline;
+}
+#whoami ~ .library-shelf {
+  border-top: 1px solid var(--line);
+}
+#whoami ~ .home-activities {
+  padding-top: clamp(1.25rem, 2.2vw, 2rem);
+  row-gap: 2.5rem;
+}
+#whoami ~ .home-activities .section-head {
+  margin-bottom: 1.25rem;
+}
+#whoami ~ .home-activities .running-list a {
+  padding-block: 0.9rem;
+}
+#whoami ~ .home-activities .running-symbol {
+  top: 1.15rem;
+}
+#whoami ~ .home-activities .running-list {
+  margin-bottom: 1.25rem;
 }

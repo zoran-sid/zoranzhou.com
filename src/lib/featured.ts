@@ -7,7 +7,6 @@ export interface Story {
   displayDate: string;
   title: string;
   summary: string;
-  journal: boolean;
 }
 
 type Counts = Record<string, { views: number; comments: number }>;
@@ -30,11 +29,7 @@ export function homeStories(
     (a, b) => b.score - a.score || b.story.date.localeCompare(a.story.date),
   );
   const selected = ranked.slice(0, 3).map(({ story }) => story);
-  // The source list is newest first. Avoid repeating a feature further down.
-  const journal = stories
-    .filter((story) => story.journal && !selected.includes(story))
-    .slice(0, 2);
-  return { selected, journal };
+  return { selected };
 }
 
 async function counters(url: URL, size: number, signal: AbortSignal) {

@@ -8,6 +8,7 @@ import {
   normalizeRouteEntries,
 } from "../../../lib/routes/content";
 import { writingFormat } from "../../../lib/content-policy";
+import { profile, qualifications } from "../../../data/profile";
 import { now } from "../../../data/now";
 import "../../../styles/personal.css";
 export function getStaticPaths() {
@@ -15,6 +16,8 @@ export function getStaticPaths() {
 }
 const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const zh = locale === "zh-CN";
+const title = zh ? "时间线" : "Timeline";
+const person = profile[locale];
 const writing = (await getWriting(locale)).map((entry) => ({
   title: entry.data.title,
   description: entry.data.description,
@@ -47,14 +50,14 @@ const years = [...new Set(moments.map((moment) => moment.date.getFullYear()))];
 ---
 
 <BaseLayout
-  title="Now"
+  title={title}
   description={zh
     ? "学习、工作与生活，沿着时间慢慢记录。"
     : "A running record of learning, work and life."}
 >
   <div class="page-container personal-page">
     <header class="page-intro">
-      <h1>Now</h1><p>
+      <h1>{title}</h1><p>
         {
           zh
             ? "学习、工作与生活，沿着时间慢慢记录。"
@@ -76,6 +79,22 @@ const years = [...new Set(moments.map((moment) => moment.date.getFullYear()))];
         >
       </div>
     </section>
+    <details class="past-years">
+      <summary>{zh ? "学习与工作经历" : "Education and work"}</summary>
+      <div class="experience-timeline">
+        {[...person.education, ...person.experience].map(item => (
+          <article class="profile-entry">
+            <p class="profile-date">{item.date}</p>
+            <h3>{item.title}</h3>
+            {"place" in item && <p class="profile-place">{item.place}</p>}
+            <p>{item.body}</p>
+          </article>
+        ))}
+      </div>
+      <ul class="qualification-list">
+        {qualifications.map(item => <li><span>{item.year}</span><strong>{item.name}</strong></li>)}
+      </ul>
+    </details>
     <p class="timeline-caption">
       {
         zh

@@ -158,6 +158,7 @@ const toc = tocItems.map((h) => {
   <div
     class:list={[
       "article-shell",
+      { "article-shell--blog": section === "writing" && collectionPath === "/blog" },
       { "article-shell--note": isNote, "article-shell--itinerary": itinerary },
     ]}
     data-reading-format={writingFormat(entry)}
