@@ -84,6 +84,7 @@ test("private binding, callback auth, replay protection, alerts and recovery", a
   const env = studio(),
     calls = [];
   t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(opts.redirect, "manual");
     const method = url.split("/").at(-1),
       data = JSON.parse(opts.body);
     if (method === "sendMessage") calls.push(data);
@@ -103,6 +104,7 @@ test("private binding, callback auth, replay protection, alerts and recovery", a
     403,
   );
   const { url } = await pair(env);
+  assert.equal(new URL(url).pathname, "/Zoranblog_bot");
   const code = new URL(url).searchParams.get("start");
   const send = (id, text, update_id = 1, type = "private") =>
     receive(env, {

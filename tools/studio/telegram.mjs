@@ -10,21 +10,40 @@ export async function owner(env) {
   return (await (await env.PRIVATE.get(binding))?.json())?.chat;
 }
 async function telegram(env, method, body) {
+  const label = {
+    getMe: "检查机器人",
+    getWebhookInfo: "查询回调",
+    setWebhook: "注册回调",
+    sendMessage: "发送消息",
+    getFile: "读取图片",
+  }[method];
+  check(env.TELEGRAM_TOKEN?.trim(), "机器人令牌尚未配置。");
+  let res;
   try {
-    const res = await fetch(
-      "https://api.telegram.org/bot" + env.TELEGRAM_TOKEN + "/" + method,
+    res = await fetch(
+      "https://api.telegram.org/bot" + env.TELEGRAM_TOKEN.trim() + "/" + method,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        redirect: "error",
-        signal: AbortSignal.timeout(10000),
+        redirect: "manual",
+        signal: AbortSignal.timeout(14000),
       },
     );
-    const data = await res.json();
-    if (res.ok && data.ok) return data.result;
-  } catch {}
-  throw Error("Telegram 连接失败，请检查机器人令牌与网络。");
+  } catch {
+    throw Error(label + "失败，请稍后重试。");
+  }
+  const data = await res.json().catch(() => null);
+  if (res.ok && data?.ok) return data.result;
+  const reason =
+    {
+      401: "令牌已失效",
+      404: "机器人地址无效",
+      429: "操作过于频繁，稍后再试",
+      403: "请求被拒绝",
+      400: "请检查回调及聊天配置",
+    }[res.status] || "暂时无法连接";
+  throw Error(label + "失败（" + res.status + "），" + reason + "。");
 }
 export async function notify(env, text) {
   const chat = await owner(env);
@@ -37,16 +56,11 @@ export async function notify(env, text) {
   return true;
 }
 export async function pair(env) {
-  const bot = await telegram(env, "getMe", {});
-  const info = await telegram(env, "getWebhookInfo", {});
-  check(!info.url || info.url === webhook, "机器人已连接其他服务。");
-  check(env.TELEGRAM_HOOK, "请配置回调验证密钥。");
-  await telegram(env, "setWebhook", {
-    url: webhook,
-    secret_token: env.TELEGRAM_HOOK,
-    allowed_updates: ["message"],
-    max_connections: 1,
-  });
+  check(
+    env.TELEGRAM_HOOK?.trim() && env.TELEGRAM_TOKEN?.trim(),
+    "请先配置机器人。",
+  );
+  check(!(await owner(env)), "已绑定，请刷新页面。");
   const code = crypto.randomUUID();
   await env.PRIVATE.put(
     binding,
@@ -56,7 +70,7 @@ export async function pair(env) {
       chat: await owner(env),
     }),
   );
-  return { url: "https://t.me/" + bot.username + "?start=" + code };
+  return { url: "https://t.me/Zoranblog_bot?start=" + code };
 }
 export async function disconnect(env) {
   await env.PRIVATE.delete(binding);
@@ -77,10 +91,10 @@ async function photo(env, p) {
   );
   const response = await fetch(
     "https://api.telegram.org/file/bot" +
-      env.TELEGRAM_TOKEN +
+      env.TELEGRAM_TOKEN.trim() +
       "/" +
       file.file_path,
-    { redirect: "error", signal: AbortSignal.timeout(12000) },
+    { redirect: "manual", signal: AbortSignal.timeout(12000) },
   );
   check(response.ok);
   const data = new Uint8Array(await response.arrayBuffer());
@@ -192,10 +206,20 @@ export async function webhookRequest(req, env, ctx) {
   if (
     req.method !== "POST" ||
     !env.TELEGRAM_HOOK ||
-    req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TELEGRAM_HOOK
+    req.headers.get("X-Telegram-Bot-Api-Secret-Token") !==
+      env.TELEGRAM_HOOK.trim()
   )
     return new Response(null, { status: 403 });
   const data = await req.json().catch(() => null);
+  if (data?.probe === true) {
+    try {
+      const me = await telegram(env, "getMe", {});
+      const connected = await botHealth(env);
+      return Response.json({ bot: me.username === "Zoranblog_bot", connected });
+    } catch (err) {
+      return Response.json({ error: err.message }, { status: 502 });
+    }
+  }
   ctx.waitUntil(
     receive(env, data).catch(async () =>
       env.PRIVATE.put("automation/bot-error", new Date().toISOString()),
