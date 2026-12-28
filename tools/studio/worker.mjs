@@ -265,7 +265,9 @@ async function handle(request, env) {
     const resume = await env.OAUTH_KV.get("resume:" + state).catch(() => null);
     return redirect(resume || "/", cookie("login", id, age));
   }
-  if (active && path === "/authorize") {
+  if (path === "/authorize") {
+    if (!active)
+      return loginError("登录已过期，请回到 AI 客户端重新连接。", 401);
     try {
       return await consent(request, env);
     } catch {
@@ -366,11 +368,15 @@ export default {
       out.headers.set("Content-Type", "application/json; charset=utf-8");
     for (const [key, value] of Object.entries(headers))
       out.headers.set(key, value);
-    if (new URL(request.url).pathname === "/authorize")
+    if (new URL(request.url).pathname === "/authorize") {
+      // Native POST forms need the same-origin Origin header for CSRF checks.
+      out.headers.set("Referrer-Policy", "same-origin");
+      out.headers.set("Content-Type", "text/html; charset=utf-8");
       out.headers.set(
         "Content-Security-Policy",
         headers["Content-Security-Policy"].replace("form-action 'self';", ""),
       );
+    }
     return out;
   },
   scheduled(event, env, ctx) {

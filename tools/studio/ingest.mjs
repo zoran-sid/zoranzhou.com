@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { origin } from "./writing.mjs";
+
 const issuer = "https://token.actions.githubusercontent.com";
 const keys = createRemoteJWKSet(new URL(issuer + "/.well-known/jwks"));
 export function allowed(p) {
@@ -15,6 +15,8 @@ export function allowed(p) {
   );
 }
 export async function ingest(request, env) {
+  if (new URL(request.url).pathname !== "/writing-index")
+    return new Response(null, { status: 404 });
   const token = request.headers
     .get("Authorization")
     ?.match(/^Bearer (\S+)$/)?.[1];
@@ -22,7 +24,7 @@ export async function ingest(request, env) {
     return new Response(null, { status: 401 });
   const auth = await jwtVerify(token, keys, {
     issuer,
-    audience: origin + "/writing-index",
+    audience: request.url,
     algorithms: ["RS256"],
     maxTokenAge: "10m",
     clockTolerance: 5,
@@ -48,6 +50,8 @@ export async function ingest(request, env) {
     !Array.isArray(data.unavailable)
   )
     return new Response(null, { status: 400 });
-  await env.PRIVATE.put("writing/index", JSON.stringify(data));
+  await env.INDEX.put("writing/index", JSON.stringify(data));
   return new Response(null, { status: 204 });
 }
+
+export default { fetch: ingest };

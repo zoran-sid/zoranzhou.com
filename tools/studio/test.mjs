@@ -262,6 +262,7 @@ test("Hong Kong weekly brief excludes drafts, location, private notes, hidden ph
   const x = make("publication: approved");
   assert.equal(x.date, "2026-12-21");
   assert.equal(x.body, "Hi");
+  env.INDEX = { get: async (key) => (await env.PRIVATE.get(key)).json() };
   await env.PRIVATE.put(
     "writing/index",
     JSON.stringify({

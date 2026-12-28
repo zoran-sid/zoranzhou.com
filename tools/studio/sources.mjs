@@ -153,7 +153,8 @@ if (
 ) {
   const data = await collect();
   if (process.env.GITHUB_ACTIONS === "true") {
-    const audience = "https://admin.zoranzhou.com/writing-index";
+    const audience =
+      "https://zoran-writing-index.zoranzhou28.workers.dev/writing-index";
     const u = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
     u.searchParams.set("audience", audience);
     const auth = await fetch(u, {
@@ -180,7 +181,6 @@ if (
         res.headers.get("content-type"),
         res.headers.get("cf-ray"),
         res.headers.get("cf-mitigated"),
-        res.headers.get("x-studio-result"),
       );
       throw Error("更新失败 " + res.status);
     }

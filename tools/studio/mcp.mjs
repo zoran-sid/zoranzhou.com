@@ -108,7 +108,10 @@ export async function consent(request, env) {
     );
   }
   if (request.method !== "POST" || request.headers.get("Origin") !== origin)
-    return new Response(null, { status: 403 });
+    return new Response(
+      '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><main class="signin"><h1>授权未完成</h1><p>请返回 AI 客户端重新连接，在同一个浏览器里确认。</p></main></html>',
+      { status: 403, headers: { "Content-Type": "text/html; charset=utf-8" } },
+    );
   const form = await request.formData(),
     handle = String(form.get("handle"));
   if (form.get("decision") !== "approve") {

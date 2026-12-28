@@ -2,7 +2,7 @@ import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import studio from "./worker.mjs";
 import { origin } from "./writing.mjs";
 import { clients, mcp, allowedRedirect } from "./mcp.mjs";
-import { ingest } from "./ingest.mjs";
+
 const oauth = new OAuthProvider({
   apiRoute: "/mcp",
   apiHandler: { fetch: mcp },
@@ -30,7 +30,7 @@ export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.origin !== origin) return new Response(null, { status: 404 });
-    if (u.pathname === "/writing-index") return ingest(req, env);
+
     if (u.pathname.startsWith("/mcp")) {
       const source = req.headers.get("Origin");
       if (

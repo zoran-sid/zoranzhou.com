@@ -30,9 +30,9 @@ export async function saveDraft(vault, draft, etag) {
   return { etag: ok.etag };
 }
 async function index(env) {
-  const file = await env.PRIVATE.get("writing/index");
+  const file = await env.INDEX.get("writing/index", "json");
   check(file, "素材还在准备中，请稍后重试。");
-  return file.json();
+  return file;
 }
 const summary = ({ body, ...x }) => ({
   ...x,
