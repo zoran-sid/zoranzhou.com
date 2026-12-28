@@ -1,3 +1,4 @@
+import { publicTicket } from "./ticket.mjs";
 import { parse, stringify } from "yaml";
 import { readFile, commit } from "./github.mjs";
 import { uid, field, date, check } from "./media.mjs";
@@ -12,7 +13,9 @@ export const article =
 const genres = ["blog", "weekly", "travel"];
 const bookStatus = ["read", "reading", "want-to-read", "on-hold", "dropped"];
 function unpack(text) {
-  const m = text.replace(/^\uFEFF/, "").match(/^---\r?\n([\s\S]+?)\r?\n---\r?\n([\s\S]*)$/);
+  const m = text
+    .replace(/^\uFEFF/, "")
+    .match(/^---\r?\n([\s\S]+?)\r?\n---\r?\n([\s\S]*)$/);
   check(m, "该文件使用特殊格式，请从 GitHub 编辑。");
   return { data: parse(m[1]), body: m[2].trim() };
 }
@@ -92,6 +95,7 @@ export const assetIds = (body) => [
 ];
 export function prepare(d, old) {
   check(uid.test(d.id));
+  if (d.kind === "ticket") return publicTicket(d);
   if (d.kind === "settings") {
     const copy = JSON.parse(old);
     for (const lang of ["zh-CN", "en"])
@@ -245,7 +249,7 @@ export async function publish(env, git, d) {
   } else check(!d.sha);
   const result = prepare(d, old?.text);
   check(!path || result.path === path);
-  if (!old) {
+  if (!old && d.kind !== "ticket") {
     const existing = await loadContent(git, {});
     check(
       !existing.some(
@@ -261,7 +265,7 @@ export async function publish(env, git, d) {
       "这个网址已使用，请修改网址末尾。",
     );
   }
-  const images = assetIds(d.body || "");
+  const images = d.kind === "ticket" ? [] : assetIds(d.body || "");
   check(images.length <= 24, "每篇最多 24 张上传配图。");
   for (const id of images) {
     check(uid.test(id));
@@ -280,20 +284,29 @@ export async function publish(env, git, d) {
   );
   const href =
     "https://zoranzhou.com/" +
-    (d.lang || "zh-CN") +
+    (d.kind === "ticket" ? "zh-CN" : d.lang || "zh-CN") +
     "/" +
-    (d.kind === "settings"
-      ? "now/"
-      : d.kind === "books"
-        ? "library/"
-        : d.kind === "games"
-          ? "media/"
-          : result.path.split("/")[2] + "/" + encodeURIComponent(d.slug) + "/");
+    (d.kind === "ticket"
+      ? "tickets/" + d.id + "/"
+      : d.kind === "settings"
+        ? "now/"
+        : d.kind === "books"
+          ? "library/"
+          : d.kind === "games"
+            ? "media/"
+            : result.path.split("/")[2] +
+              "/" +
+              encodeURIComponent(d.slug) +
+              "/");
   return { sha, path: result.path, message: result.message, href };
 }
 export async function undo(git, entry) {
   const { path, sha } = entry;
-  check([settings, shelf].includes(path) || article.test(path));
+  check(
+    [settings, shelf].includes(path) ||
+      article.test(path) ||
+      /^src\/content\/tickets\/ticket-[0-9a-f-]{36}\.md$/.test(path),
+  );
   const current = await readFile(git, path);
   const published = await git("/commits/" + sha);
   const file = published.files.find((f) => f.filename === path);

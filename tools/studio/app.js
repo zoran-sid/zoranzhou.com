@@ -1,3 +1,4 @@
+import { types, ticketInputs } from "./ticket-form.mjs";
 import { unified } from "unified";
 import parse from "remark-parse";
 import gfm from "remark-gfm";
@@ -149,6 +150,8 @@ async function home(v) {
       menu([
         ["#photo", "摄影"],
         ["#track", "足迹"],
+        ["#ticket", "录入票根"],
+        ["#automation", "自动化与通知"],
         ["#books", "书架"],
         ["#games", "游戏"],
         ["#settings", "介绍与近况"],
@@ -194,6 +197,7 @@ async function compress(file) {
   }
 }
 const kindsText = {
+  ticket: "票根",
   blog: "博客",
   weekly: "周记",
   travel: "旅行攻略",
@@ -208,6 +212,7 @@ const labels = {
   now: "近况 · 此刻",
 };
 function fields(d) {
+  if (d.kind === "ticket") return ticketForm(d);
   if (d.kind === "settings")
     return Object.keys(langs)
       .map(
@@ -308,6 +313,7 @@ function read(d, form) {
   return { ...d, ...f };
 }
 function preview(d) {
+  if (d.kind === "ticket") return ticketPreview(d);
   if (d.copy)
     return Object.keys(langs)
       .map(
@@ -402,6 +408,15 @@ function edit(d, etag, v) {
     timeout = setTimeout(() => run(save), 1100);
   }
   form.oninput = changed;
+  if (d.kind === "ticket") {
+    const cache = { ...d };
+    form.elements.namedItem("type").onchange = () => {
+      Object.assign(cache, formData(form));
+      $("#ticketDetails").innerHTML = detailInputs(cache);
+      changed();
+    };
+  }
+  if (d.fallback) saved.textContent = "已保存素材提纲，请补充正文。";
   const flush = () => {
     if (document.hidden && dirty) run(save);
   };
@@ -474,7 +489,9 @@ function edit(d, etag, v) {
       }
       if (
         !confirm(
-          "确认将这份内容和引用的配图公开到博客？文章会进入公开 Git 历史及 RSS。",
+          d.kind === "ticket"
+            ? "确认公开预览中的票根文字？原始截图不会上传到博客。"
+            : "确认将这份内容和引用的配图公开到博客？文章会进入公开 Git 历史及 RSS。",
         )
       )
         return;
@@ -562,7 +579,18 @@ async function history(v) {
             in_progress: "正在部署",
           }[state] || state;
       }, b);
-    if (!i) b.click();
+    if (!i) {
+      const poll = (count) => {
+        if (v !== version || !b.isConnected) return;
+        b.click();
+        if (count > 0)
+          setTimeout(() => {
+            if (["正在部署", "等待构建", "部署状态"].includes(b.textContent))
+              poll(count - 1);
+          }, 15000);
+      };
+      poll(24);
+    }
   });
 }
 function plot(track) {
@@ -820,6 +848,14 @@ async function route() {
   show("<p>正在读取…</p>", v);
   const id = uuid();
   if (!page) return home(v);
+  if (page === "automation") return automation(v);
+  if (page === "ticket") return ticketStart(v);
+  if (page === "new" && arg === "ticket")
+    return edit(
+      { kind: "ticket", type: "movie", id, date: now(), title: "", body: "" },
+      null,
+      v,
+    );
   if (page === "writing") return writing(v);
   if (page === "history") return history(v);
   if (page === "track" || page === "photo") return media(page, arg, v);
@@ -1095,4 +1131,166 @@ async function writing(v) {
       briefBox.textContent = e.message;
     }),
   ]);
+}
+
+function detailInputs(d) {
+  return Object.entries(ticketInputs(d.type))
+    .map(([k, label]) => input(label, k, d[k], "text", 'maxlength="90"'))
+    .join("");
+}
+function ticketForm(d) {
+  return (
+    '<p class="muted">请核对识别结果。不要填写订单、证件或取票码。所有填写的字段都会公开。</p>' +
+    input("名称", "title", d.title, "text", 'required maxlength="140"') +
+    pair(
+      select("票根类型", "type", d.type, types),
+      input("日期", "date", d.date, "date", "required"),
+    ) +
+    input("地点", "location", d.location, "text", 'maxlength="100"') +
+    '<div class="details" id="ticketDetails">' +
+    detailInputs(d) +
+    "</div>" +
+    input("手记", "body", d.body, "area", 'maxlength="5000"')
+  );
+}
+function ticketPreview(d) {
+  const info = Object.entries(ticketInputs(d.type))
+    .filter(([k]) => d[k])
+    .map(
+      ([k, label]) =>
+        "<div><small>" + esc(label) + "</small>" + esc(d[k]) + "</div>",
+    )
+    .join("");
+  return (
+    '<section class="proof"><small>' +
+    esc(types[d.type]) +
+    " · " +
+    esc(d.date) +
+    "</small>" +
+    title(d.title) +
+    "<p>" +
+    esc(d.location) +
+    '</p><div class="details">' +
+    info +
+    "</div></section><p>" +
+    esc(d.body).replaceAll("\n", "<br>") +
+    "</p>"
+  );
+}
+function ticketStart(v) {
+  if (
+    !show(
+      title("收一张票根") +
+        "<p>选择一张票根照片，识别后再核对。截图会交给 Cloudflare AI 处理，工作室只保存提取出的文字。请先遮住姓名、证件及二维码。</p>" +
+        '<label>选择票根截图<input type="file" id="ticketPhoto" accept="image/*"></label><button class="primary" id="recognize">识别并存草稿</button>' +
+        link("#new/ticket", "手动填写") +
+        link(
+          "#automation",
+          "从 Telegram 录入",
+          "绑定后直接私聊发送照片，或输入 /ticket 加票面文字。",
+        ),
+      v,
+    )
+  )
+    return;
+  bind("#recognize", async () => {
+    const file = $("#ticketPhoto").files[0];
+    if (!file) throw Error("请先选一张截图。");
+    msg("正在识别票根…");
+    const result = await api("scan", await compress(file));
+    if (v === version) location.hash = "draft/" + result.id;
+  });
+}
+async function automation(v, data) {
+  const { paired, tasks, pending } = data || (await api("automation"));
+  const errors = tasks.filter((t) => t.status === "异常").length;
+  const rows = tasks
+    .sort((a, b) => Number(b.status === "异常") - Number(a.status === "异常"))
+    .map((t) => {
+      const text =
+        "<span>" +
+        esc(t.name) +
+        "<small>" +
+        esc(t.info) +
+        "</small>" +
+        (t.at ? "<time>" + stamp(t.at) + "</time>" : "") +
+        '</span><b class="' +
+        (t.status === "异常" ? "warn" : "state") +
+        '">' +
+        esc(t.status) +
+        "</b>";
+      return t.url
+        ? '<a class="line" rel="noopener" target="_blank" href="' +
+            esc(t.url) +
+            '">' +
+            text +
+            "</a>"
+        : '<div class="line">' + text + "</div>";
+    })
+    .join("");
+  if (
+    !show(
+      title("自动化") +
+        '<p class="muted">' +
+        (errors
+          ? errors + " 项需要处理"
+          : tasks.length
+            ? "暂未发现异常"
+            : "尚未巡检") +
+        " · " +
+        pending +
+        " 项等待部署验证</p>" +
+        '<div class="actions"><button class="primary" id="inspect">立即巡检</button><a href="#history">发布与备份 ›</a></div>' +
+        "<h2>Telegram</h2><p>" +
+        (paired
+          ? "已绑定私人聊天。部署结果、周记与异常提醒会发到这里。"
+          : "绑定你的私人聊天，接收部署结果、周记与异常提醒。") +
+        "</p>" +
+        '<div class="actions">' +
+        (paired
+          ? '<button id="testBot">测试推送</button><button id="unlink" class="danger">解除绑定</button>'
+          : '<button id="pair">生成一次性绑定链接</button>') +
+        '</div><div id="pairLink"></div>' +
+        '<p class="muted">直接发票根照片或 /ticket 加文字，发 /idea 加一句话记录灵感。图片由 Cloudflare AI 识别，发送前请遮住个人资料。</p>' +
+        '<h2>周记</h2><p>香港时间每周日 21:00 整理近七天的公开素材，生成私密草稿。没有新记录时自动跳过。</p><button id="weekly">整理近七天</button>' +
+        '<h2>任务记录</h2><p class="muted">每小时检查同步与网站，每五分钟核对待部署记录。点工作流可在 GitHub 查看详情或重跑。</p>' +
+        (rows || "<p>点击「立即巡检」获取首次结果。</p>") +
+        link(
+          "#track/new",
+          "导入 Apple Watch 轨迹",
+          "从 iPhone 选择导出的 GPX 文件，默认隐藏起终点各 300 米。",
+        ),
+      v,
+    )
+  )
+    return;
+  bind("#inspect", async () => automation(v, await api("inspect")));
+  if (paired) {
+    bind("#testBot", async () => {
+      await api("notify");
+      msg("已发送测试通知。");
+    });
+    bind("#unlink", async () => {
+      if (confirm("停止向当前聊天推送消息并解除绑定？")) {
+        await api("disconnect", { confirm: true });
+        await automation(v);
+      }
+    });
+  } else
+    bind("#pair", async () => {
+      const { url } = await api("pair");
+      if (v === version)
+        $("#pairLink").innerHTML =
+          '<a class="primary" rel="noreferrer" href="' +
+          esc(url) +
+          '">打开 Telegram 并点「开始」</a><p class="muted">链接十分钟内仅限本人使用。返回后请刷新状态。</p><button id="refresh">刷新状态</button>';
+      if (v === version) bind("#refresh", () => automation(v));
+    });
+  bind("#weekly", async () => {
+    msg("正在整理素材…");
+    const r = await api("weekly");
+    if (r.finished) return msg("今天的自动草稿已经发布或删除。");
+    if (r.empty) return msg("这七天暂时没有新素材。");
+    if (v === version) location.hash = "draft/" + r.id;
+  });
 }

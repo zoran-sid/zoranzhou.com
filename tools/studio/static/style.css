@@ -325,3 +325,34 @@ svg {
 .signin form button {
   padding-inline: 1rem;
 }
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+.details label {
+  margin-block: 0.4rem;
+}
+.proof {
+  padding: 1.2rem;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border-radius: 0.6rem;
+}
+.proof .details {
+  padding-top: 0.8rem;
+  border-top: 1px dashed var(--muted);
+}
+.proof small {
+  display: block;
+}
+.state {
+  color: var(--accent);
+}
+.warn {
+  color: var(--rose);
+}
+.state,
+.warn {
+  font-weight: 500;
+  font-size: 0.9rem;
+}

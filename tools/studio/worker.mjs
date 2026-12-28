@@ -1,3 +1,15 @@
+import { pair, disconnect, notify } from "./telegram.mjs";
+import {
+  job,
+  panel,
+  inspect,
+  deployments,
+  schedule,
+  watch,
+  checkRun,
+} from "./automation.mjs";
+import { recognize } from "./ticket.mjs";
+import { weekly } from "./week.mjs";
 import { identify, repository } from "./github.mjs";
 import { loadContent, publish, undo } from "./content.mjs";
 import {
@@ -57,6 +69,7 @@ async function record(env, data) {
       }),
     },
   });
+  if (entry.sha) await watch(env, entry);
 }
 async function api(request, env, session) {
   const url = new URL(request.url),
@@ -68,6 +81,17 @@ async function api(request, env, session) {
       {},
       { headers: { "Set-Cookie": cookie("login", "", 0) } },
     );
+  }
+  if (op === "scan") {
+    const { blob } = await jpeg(request);
+    check(blob.size <= 4500000, "截图过大，请先裁切。");
+    const draft = await recognize(
+      env,
+      "",
+      new Uint8Array(await blob.arrayBuffer()),
+    );
+    await saveDraft(vault, draft);
+    return { id: draft.id };
   }
   if (op === "image") {
     const { blob } = await jpeg(request),
@@ -84,10 +108,33 @@ async function api(request, env, session) {
   }
   const d = await request.json();
   switch (op) {
+    case "automation":
+      return panel(env);
+    case "inspect":
+      await job(env, "inspection", "手动巡检", inspect);
+      await deployments(env);
+      return panel(env);
+    case "pair":
+      return pair(env);
+    case "disconnect":
+      check(d.confirm === true);
+      await disconnect(env);
+      return {};
+    case "notify":
+      check(
+        await notify(
+          env,
+          "Zoran Studio 测试通知。\n" + origin + "/#automation",
+        ),
+        "请先绑定 Telegram。",
+      );
+      return {};
+    case "weekly":
+      return job(env, "weekly", "周记草稿", weekly);
     case "backup":
       return { last: await (await vault.get("backup/last"))?.text() };
     case "backupNow":
-      await backup(env);
+      await job(env, "backup", "摄影与足迹备份", backup);
       return {};
     case "drafts":
       return (await list(vault, "draft/"))
@@ -167,10 +214,7 @@ async function api(request, env, session) {
     case "checks": {
       check(/^[a-f0-9]{40}$/.test(d.sha));
       const git = await repository(env);
-      const run = (
-        await git("/commits/" + d.sha + "/check-runs")
-      ).check_runs.find((c) => c.name === "Cloudflare Pages");
-      return { state: run?.conclusion || run?.status || "queued" };
+      return { state: await checkRun(git, d.sha) };
     }
     case "media":
       return catalogue(env, d.type);
@@ -223,7 +267,9 @@ async function handle(request, env) {
     const open = u.searchParams.get("open");
     if (
       !connecting &&
-      (open === "writing" ||
+      (["writing", "history", "automation", "ticket", "track/new"].includes(
+        open,
+      ) ||
         (open?.startsWith("draft/") && uid.test(open.slice(6))))
     )
       await env.OAUTH_KV.put("resume:" + state, "/#" + open, {
@@ -380,6 +426,6 @@ export default {
     return out;
   },
   scheduled(event, env, ctx) {
-    ctx.waitUntil(backup(env));
+    ctx.waitUntil(schedule(event, env, backup));
   },
 };

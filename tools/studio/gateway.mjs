@@ -1,3 +1,4 @@
+import { webhookRequest } from "./telegram.mjs";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import studio from "./worker.mjs";
 import { origin } from "./writing.mjs";
@@ -31,6 +32,7 @@ export default {
     const u = new URL(req.url);
     if (u.origin !== origin) return new Response(null, { status: 404 });
 
+    if (u.pathname === "/telegram") return webhookRequest(req, env, ctx);
     if (u.pathname.startsWith("/mcp")) {
       const source = req.headers.get("Origin");
       if (

@@ -20,7 +20,7 @@ binding = "MEDIA"
 bucket_name = "blog-storage"
 
 [triggers]
-crons = ["20 19 * * *"]
+crons = ["20 19 * * *", "1-59/5 * * * *", "0 13 * * SUN", "45 * * * *"]
 
 [[kv_namespaces]]
 binding = "OAUTH_KV"
@@ -29,3 +29,6 @@ id = "0448698d06b647869e0d9a078ef5bf71"
 [[kv_namespaces]]
 binding = "INDEX"
 id = "bcb9851cf3b944019f82bce926221799"
+
+[ai]
+binding = "AI"
