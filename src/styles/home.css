@@ -222,28 +222,11 @@
   padding: 0;
   margin: 0 0 2rem;
 }
-.running-list li + li {
-  margin-top: 1.75rem;
-}
-.running-list a {
-  display: block;
-}
 .running-list time,
 .running-list p,
 .running-list dt {
   color: var(--muted);
   font-size: 0.8125rem;
-}
-.running-list__title {
-  display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 0.35rem;
-}
-.running-list h3 {
-  font-weight: 500;
-  font-size: 1.125rem;
 }
 .running-list a:hover h3 {
   color: var(--accent);
@@ -252,6 +235,7 @@
   margin-top: 0.25rem;
 }
 .running-list dl {
+  grid-column: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.75rem;
@@ -353,25 +337,37 @@
   margin-top: 0.6rem;
 }
 .running-list a {
-  position: relative;
-  padding: 1.3rem 1.2rem 1.3rem 3.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(31%, 9rem);
+  column-gap: 1rem;
+  padding-block: 1.3rem;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   transition: background 200ms ease;
 }
 .running-list a:is(:hover, :focus-visible) {
   background: var(--surface-raised);
 }
-.running-symbol {
-  position: absolute;
-  top: 1.55rem;
-  left: 0.65rem;
-  width: 2rem;
-  height: 2rem;
-  color: var(--garden-green);
-  transition: transform 400ms var(--ease-out);
+.run-outline {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 100%;
+  stroke: var(--garden-green);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
-
+.run-outline:not(:has(path[d])) {
+  visibility: hidden;
+}
+.run-outline circle {
+  fill: var(--surface);
+  stroke-width: 2.5;
+}
 .running-list h3 {
+  margin-top: 0.35rem;
+  font-weight: 500;
   font-family: var(--font-display);
   font-size: 1.35rem;
   line-height: 1.35;
@@ -408,15 +404,8 @@
   .home-activities {
     gap: 4.5rem;
   }
-  .running-list a {
-    padding-left: 3.1rem;
-    padding-right: 0.5rem;
-  }
   .running-list h3 {
     font-size: 1.3rem;
-  }
-  .running-symbol {
-    left: 0.1rem;
   }
 }
 
@@ -448,9 +437,19 @@
 #whoami ~ .home-activities .running-list a {
   padding-block: 0.9rem;
 }
-#whoami ~ .home-activities .running-symbol {
-  top: 1.15rem;
-}
 #whoami ~ .home-activities .running-list {
   margin-bottom: 1.25rem;
+}
+
+@media (max-width: 479px), (min-width: 900px) and (max-width: 1050px) {
+  .running-list a {
+    column-gap: 0.5rem;
+  }
+  .run-outline {
+    grid-row: 1;
+  }
+  .running-list dl {
+    grid-column: 1 / -1;
+    column-gap: 1.1rem;
+  }
 }

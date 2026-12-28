@@ -1,3 +1,4 @@
+import { routeOutline } from "../../src/lib/routes/outline";
 import {
   idPattern,
   kinds,
@@ -72,6 +73,10 @@ export async function onRequest({ request, env }) {
         const file = await bucket.get(prefix + id + ".json");
         if (!file || file.customMetadata?.withdrawn)
           return fail("找不到这条足迹。", 404);
+        if (url.searchParams.get("preview") === "1") {
+          const { track } = await new Response(file.body).json();
+          return reply(routeOutline(readPublicTrack(track).segments));
+        }
         return new Response(file.body, {
           headers: {
             "Content-Type": "application/json",
@@ -89,7 +94,11 @@ export async function onRequest({ request, env }) {
         });
         for (const obj of page.objects) {
           const summary = obj.customMetadata?.summary;
-          if (summary && obj.key.endsWith(".json"))
+          if (
+            summary &&
+            !obj.customMetadata?.withdrawn &&
+            obj.key.endsWith(".json")
+          )
             items.push(JSON.parse(summary));
         }
         cursor = page.truncated ? page.cursor : undefined;

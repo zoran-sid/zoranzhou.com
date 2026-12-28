@@ -1,9 +1,11 @@
 ---
-import GardenGlyph from "./GardenGlyph.astro";
+import { fileOutline } from "../lib/routes/outline-file";
+import { outlineBox } from "../lib/routes/outline";
 import { getCollection } from "astro:content";
 import ArrowIcon from "./ArrowIcon.astro";
 import MediaCard from "./media/MediaCard.astro";
 import {
+  getRouteFile,
   isRouteVisible,
   normalizeRouteEntries,
   formatDistance,
@@ -25,6 +27,12 @@ const routes = normalizeRouteEntries(
   .filter((entry) => entry.data.lang === locale && entry.data.kind === "run")
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
   .slice(0, 3);
+const runs = await Promise.all(
+  routes.map(async (entry) => ({
+    entry,
+    outline: await fileOutline(getRouteFile(entry.data)),
+  })),
+);
 const films = parseMediaList(mediaSource)
   .filter((item) => item.category === "movies" && item.status === "watched")
   .slice(0, 3);
@@ -57,17 +65,26 @@ const date = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-GB", {
           </div>
         </header>
         <ol class="running-list">
-          {routes.map((entry) => (
-            <li>
+          {runs.map(({ entry, outline }) => (
+            <li data-run-id={entry.data.routeId}>
               <a href={entryPath(entry)}>
-                <GardenGlyph class="running-symbol" />
-                <time datetime={entry.data.date.toISOString()}>
-                  {date.format(entry.data.date)}
-                </time>
-                <div class="running-list__title">
+                <div class="running-list__info">
+                  <time datetime={entry.data.date.toISOString()}>
+                    {date.format(entry.data.date)}
+                  </time>
+
                   <h3>{entry.data.title}</h3>
+                  <p>{entry.data.location}</p>
                 </div>
-                <p>{entry.data.location}</p>
+                <svg
+                  class="run-outline"
+                  viewBox={outlineBox}
+                  aria-hidden="true"
+                  fill="none"
+                >
+                  <path d={outline?.d} vector-effect="non-scaling-stroke" />
+                  <circle cx={outline?.x} cy={outline?.y} r="4" />
+                </svg>
                 <dl>
                   <div>
                     <dt>{zh ? "距离" : "Distance"}</dt>

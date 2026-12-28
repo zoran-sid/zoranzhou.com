@@ -1,4 +1,29 @@
 import { mobileJourneys } from "./mobile-list";
+async function loadOutline(row: HTMLElement) {
+  try {
+    const response = await fetch(
+      "/api/journeys?id=" + row.dataset.runId + "&preview=1",
+      {
+        signal: AbortSignal.timeout(5500),
+      },
+    );
+    if (!response.ok) return;
+    const outline = await response.json();
+    if (
+      !outline?.d ||
+      !Number.isFinite(outline.x) ||
+      !Number.isFinite(outline.y)
+    )
+      return;
+    const svg = row.querySelector(".run-outline")!;
+    svg.querySelector("circle")!.setAttribute("cx", outline.x);
+    svg.querySelector("circle")!.setAttribute("cy", outline.y);
+    svg.querySelector("path")!.setAttribute("d", outline.d);
+  } catch {
+    // The link and run summary remain usable without a preview.
+  }
+}
+
 export async function recentJourneys() {
   const locale = document.documentElement.lang;
   const zh = locale === "zh-CN";
@@ -8,7 +33,12 @@ export async function recentJourneys() {
   const items = await mobileJourneys(locale);
   for (const item of items) {
     const isRun = !!runs;
-    if (isRun && item.kind !== "run") continue;
+    if (
+      runs &&
+      (item.kind !== "run" ||
+        runs.querySelector(`[data-run-id="${item.slug}"]`))
+    )
+      continue;
     let list: Element | null = runs;
     if (!list && timeline) {
       const year = item.date.slice(0, 4);
@@ -43,6 +73,8 @@ export async function recentJourneys() {
     time.dateTime = item.date;
     time.textContent = item.dateLabel;
     if (isRun) {
+      row.dataset.runId = item.slug;
+      row.querySelector(".run-outline path")!.removeAttribute("d");
       row.querySelector("h3")!.textContent = item.title;
       row.querySelector("p")!.textContent = item.location;
       const values = row.querySelectorAll("dd");
@@ -64,4 +96,24 @@ export async function recentJourneys() {
     list.insertBefore(row, next ?? null);
     if (isRun && list.children.length > 3) list.lastElementChild!.remove();
   }
+
+  if (!runs) return;
+  // Only request phone previews for the three rows left after sorting.
+  const pending = Array.from(runs.querySelectorAll<HTMLElement>("li")).filter(
+    (row) =>
+      items.some((item) => item.slug === row.dataset.runId) &&
+      !row.querySelector(".run-outline path[d]"),
+  );
+  if (!pending.length) return;
+  if (!("IntersectionObserver" in window))
+    return void pending.forEach(loadOutline);
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      pending.forEach(loadOutline);
+    },
+    { rootMargin: "400px" },
+  );
+  observer.observe(runs);
 }

@@ -178,8 +178,14 @@ for (const locale of ["zh-CN", "en"]) {
   assert.ok(home.includes('id="library"') && home.includes('id="running"'));
   assert.ok(
     !home.includes(".gpx") && !home.includes("data-map-item="),
-    "Homepage routes are text-only links",
+    "Homepage run previews must not load GPX or interactive maps",
   );
+  for (const page of [home, htmlAt(`${locale}/life`)]) {
+    const runs = page.split('id="running"')[1].split("</ol>")[0];
+    const paths = [...runs.matchAll(/<path\b[^>]* d="(M[^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(paths).size, 3, "Each recent run has its own outline");
+    assert.ok(!runs.includes(".gpx"));
+  }
   const library = htmlAt(`${locale}/library`);
   assert.equal(
     (library.match(/data-media-item/g) ?? []).length,
