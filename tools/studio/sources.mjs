@@ -167,13 +167,23 @@ if (
     const res = await fetch(audience, {
       method: "POST",
       headers: {
+        "User-Agent": "Zoran-Studio-GitHub-Actions/1.0",
         Authorization: "Bearer " + value,
         "Content-Type": "application/json",
       },
       redirect: "error",
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw Error("更新失败 " + res.status);
+    if (!res.ok) {
+      console.warn(
+        "响应类型",
+        res.headers.get("content-type"),
+        res.headers.get("cf-ray"),
+        res.headers.get("cf-mitigated"),
+        res.headers.get("x-studio-result"),
+      );
+      throw Error("更新失败 " + res.status);
+    }
     console.log("写作素材已更新");
   }
 }

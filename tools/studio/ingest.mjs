@@ -4,8 +4,8 @@ const issuer = "https://token.actions.githubusercontent.com";
 const keys = createRemoteJWKSet(new URL(issuer + "/.well-known/jwks"));
 export function allowed(p) {
   return (
-    p.repository_id === "1111752542" &&
-    p.repository_owner_id === "109023211" &&
+    String(p.repository_id) === "1111752542" &&
+    String(p.repository_owner_id) === "109023211" &&
     p.ref === "refs/heads/main" &&
     p.workflow_ref ===
       "zoran-sid/zoranzhou.com/.github/workflows/writing.yml@refs/heads/main" &&
@@ -25,7 +25,20 @@ export async function ingest(request, env) {
     audience: origin + "/writing-index",
     algorithms: ["RS256"],
     maxTokenAge: "10m",
-  }).catch(() => null);
+    clockTolerance: 5,
+  }).catch((e) => {
+    console.warn("Writing authentication", e.code || e.name, e.claim || "");
+    return null;
+  });
+  if (auth && !allowed(auth.payload))
+    console.warn(
+      "Writing workflow mismatch",
+      auth.payload.repository_id,
+      auth.payload.repository_owner_id,
+      auth.payload.ref,
+      auth.payload.workflow_ref,
+      auth.payload.event_name,
+    );
   if (!auth || !allowed(auth.payload))
     return new Response(null, { status: 403 });
   const data = await request.json();
