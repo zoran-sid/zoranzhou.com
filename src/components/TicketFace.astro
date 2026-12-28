@@ -85,18 +85,20 @@ const zh = locale === "zh-CN";
           {fields.map((field) => (
             <div
               class:list={{
-                "ticket-fields__wide": [
-                  "cinema",
-                  "performance",
-                  "artist",
-                  "teams",
-                  "venue",
-                  "branch",
-                  "items",
-                  "transport",
-                  "item",
-                  "buyer",
-                ].includes(field.key),
+                "ticket-fields__wide":
+                  (field.key === "seat" && field.value.length > 9) ||
+                  [
+                    "cinema",
+                    "performance",
+                    "artist",
+                    "teams",
+                    "venue",
+                    "branch",
+                    "items",
+                    "transport",
+                    "item",
+                    "buyer",
+                  ].includes(field.key),
                 "ticket-fields__total": field.key === "total",
               }}
             >

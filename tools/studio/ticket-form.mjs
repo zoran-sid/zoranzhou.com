@@ -4,6 +4,8 @@ import { ticketFieldOrder, ticketFields } from "../../src/lib/ticket-fields.ts";
 export const types = ticketTypeLabels["zh-CN"];
 const permitted = new Set([
   "cinema",
+  "screeningFormat",
+  "language",
   "startTime",
   "endTime",
   "auditorium",

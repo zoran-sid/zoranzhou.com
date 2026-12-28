@@ -5,6 +5,7 @@ import { publish } from "./content.mjs";
 import { pair, owner, receive, webhookRequest } from "./telegram.mjs";
 import { weekly } from "./week.mjs";
 import { report, verify } from "./automation.mjs";
+import worker from "./worker.mjs";
 function bucket() {
   const m = new Map();
   return {
@@ -46,6 +47,7 @@ function studio() {
           title: "Morning Light",
           seat: "D4",
           date: "2026-04-16",
+          dateText: "2026年4月16日",
           type: "movie",
           collectionCode: "secret",
           ticketNumber: "private",
@@ -69,6 +71,7 @@ test("ticket screenshots are never in the public commit, only selected fields", 
   assert.doesNotMatch(doc.text, /secret|private|photo/);
   assert.match(doc.text, /variant: movie/);
   assert.throws(() => publicTicket({ ...d, seat: "1234567890" }));
+  assert.throws(() => publicTicket({ ...d, seat: "1234 5678 9012 34" }));
   const r = await publish(
     env,
     async (path, method) => {
@@ -79,6 +82,80 @@ test("ticket screenshots are never in the public commit, only selected fields", 
     d,
   );
   assert.equal(r.href, "https://zoranzhou.com/zh-CN/tickets/" + d.id + "/");
+});
+test("movie passes keep sequel, city, cinema, seats and format separate and never guess a missing year", async () => {
+  const env = studio();
+  env.AI.run = async () => ({
+    response: JSON.stringify({
+      type: "movie",
+      title: "误杀 2 2D 中文",
+      date: "2023-12-18",
+      dateText: "12月18日",
+      location: "合肥天鹅湖万达广场店",
+      seat: "6排8座,6排7座",
+      startTime: "15:00",
+    }),
+  });
+  const image = new Uint8Array([255, 216]);
+  const partial = await recognize(env, "", image);
+  assert.equal(partial.date, "");
+  assert.equal(partial.monthDay, "12-18");
+  assert.throws(() => publicTicket(partial), /日期/);
+  const d = await recognize(env, "2021", image);
+  assert.equal(d.title, "误杀2");
+  assert.equal(d.screeningFormat, "2D");
+  assert.equal(d.language, "中文");
+  assert.equal(d.cinema, "合肥天鹅湖万达广场店");
+  assert.equal(d.location, "");
+  assert.equal(d.seat, "6排8座、6排7座");
+  assert.equal(d.date, "2021-12-18");
+  assert.doesNotMatch(publicTicket(d).text, /dateText|monthDay/);
+});
+test("a Telegram movie draft can be edited, saved and reopened without overwriting a newer version", async (t) => {
+  const env = studio();
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ ok: true, result: {} }),
+  );
+  await env.PRIVATE.put("telegram/owner", JSON.stringify({ chat: 42 }));
+  await receive(env, {
+    update_id: 1,
+    message: {
+      from: { id: 42 },
+      chat: { id: 42, type: "private" },
+      text: "/ticket 电影 | 沙丘 2 IMAX2D 英文 | 2024-03-08 | 六安万达广场店",
+    },
+  });
+  const sid = crypto.randomUUID(),
+    origin = "https://admin.zoranzhou.com";
+  await env.PRIVATE.put("session/" + sid, String(Date.now() + 60000));
+  const api = async (op, data) =>
+    (
+      await worker.fetch(
+        new Request(origin + "/api/" + op, {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "X-Studio": "1",
+            Cookie: "__Host-login=" + sid,
+          },
+          body: JSON.stringify(data),
+        }),
+        env,
+      )
+    ).json();
+  const [{ id }] = await api("drafts", {});
+  const original = await api("draft", { id });
+  assert.equal(original.draft.title, "沙丘2");
+  assert.equal(original.draft.cinema, "六安万达广场店");
+  assert.equal(original.draft.screeningFormat, "IMAX 2D");
+  assert.equal(original.draft.language, "英文");
+  original.draft.seat = "9排18座";
+  const saved = await api("save", original);
+  assert.ok(saved.etag);
+  assert.match((await api("save", original)).error, /修改/);
+  const reopened = await api("draft", { id });
+  assert.equal(reopened.etag, saved.etag);
+  assert.match(publicTicket(reopened.draft).text, /9排18座/);
 });
 test("private binding, callback auth, replay protection, alerts and recovery", async (t) => {
   const env = studio(),

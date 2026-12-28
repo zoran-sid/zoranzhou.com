@@ -292,6 +292,8 @@ test("CMS exposes three required fields, separate uploads and a stable optional 
     "endTime",
     "auditorium",
     "seat",
+    "screeningFormat",
+    "language",
     "collectionCode",
   ]);
   assert.deepEqual(detailFields.train, [

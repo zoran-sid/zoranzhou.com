@@ -81,9 +81,11 @@ const link = (href, title, desc = "") =>
   "</span></a>";
 const menu = (links) =>
   '<div class="menu">' + links.map((pair) => link(...pair)).join("") + "</div>";
-const input = (label, name, value = "", type = "text", extra = "") =>
+const input = (label, name, value = "", type = "text", extra = "", labelId) =>
   "<label>" +
-  esc(label) +
+  (labelId
+    ? '<span id="' + labelId + '">' + esc(label) + "</span>"
+    : esc(label)) +
   (type === "area"
     ? '<textarea name="' +
       name +
@@ -304,6 +306,15 @@ function fields(d) {
 }
 function read(d, form) {
   const f = formData(form);
+  if (d.kind === "ticket")
+    return {
+      kind: d.kind,
+      id: d.id,
+      ...f,
+      ...(d.monthDay && !f.date && f.type === "movie"
+        ? { monthDay: d.monthDay }
+        : {}),
+    };
   if (d.kind === "settings") {
     const copy = structuredClone(d.copy);
     for (const l in langs) for (const k in labels) copy[l][k] = f[l + k];
@@ -362,12 +373,18 @@ function preview(d) {
   );
 }
 function edit(d, etag, v) {
+  const ticket = d.kind === "ticket";
+  const publishLabel = ticket ? "发布票根" : "预览并发布";
   if (
     !show(
       title(kindsText[d.kind]) +
         '<small id="saved">仅自己可见</small><form id="editor"><div id="fields">' +
         fields(d) +
-        '</div><article hidden></article><div class="bar"><button type="button" id="save">存草稿</button><button type="button" id="preview">预览</button><button class="primary" type="submit">预览并发布</button></div></form><button id="discard" class="danger">删除草稿</button>',
+        '</div><article hidden></article><div class="bar"><button type="button" id="save">存草稿</button><button type="button" id="preview">预览</button><button class="primary" type="' +
+        (ticket ? "button" : "submit") +
+        '" id="publish">' +
+        publishLabel +
+        '</button></div></form><button id="discard" class="danger">删除草稿</button>',
       v,
     )
   )
@@ -377,6 +394,8 @@ function edit(d, etag, v) {
     article = $("article"),
     box = $("#fields");
   let dirty = false,
+    persisted = etag && ticket ? JSON.stringify(read(d, form)) : null,
+    publishing = false,
     saving = Promise.resolve(),
     timeout,
     uploading = false,
@@ -392,6 +411,7 @@ function edit(d, etag, v) {
         saved.textContent = "正在保存…";
         try {
           etag = (await api("save", { draft, etag })).etag;
+          if (ticket) persisted = JSON.stringify(draft);
           saved.textContent = "已私密保存 · " + new Date().toLocaleTimeString();
         } catch (e) {
           dirty = true;
@@ -408,11 +428,14 @@ function edit(d, etag, v) {
     timeout = setTimeout(() => run(save), 1100);
   }
   form.oninput = changed;
-  if (d.kind === "ticket") {
+  if (ticket) {
     const cache = { ...d };
     form.elements.namedItem("type").onchange = () => {
       Object.assign(cache, formData(form));
       $("#ticketDetails").innerHTML = detailInputs(cache);
+      $("#ticketTitle").textContent = cache.type === "movie" ? "片名" : "名称";
+      $("#ticketLocation").textContent =
+        cache.type === "movie" ? "城市" : "地点";
       changed();
     };
   }
@@ -422,6 +445,7 @@ function edit(d, etag, v) {
   };
   document.addEventListener("visibilitychange", flush);
   leave = async () => {
+    if (publishing && !finished) throw Error("正在发布，请稍候。");
     if (uploading) throw Error("请等待图片完成上传。");
     if (!finished) await save();
     document.removeEventListener("visibilitychange", flush);
@@ -441,9 +465,8 @@ function edit(d, etag, v) {
     box.hidden = !box.hidden;
     article.hidden = !box.hidden;
     $("#preview").textContent = box.hidden ? "继续编辑" : "预览";
-    form.querySelector("[type=submit]").textContent = box.hidden
-      ? "确认发布"
-      : "预览并发布";
+    $("#publish").textContent =
+      box.hidden && !ticket ? "确认发布" : publishLabel;
     window.scrollTo(0, 0);
   });
   if ($("#images"))
@@ -478,30 +501,42 @@ function edit(d, etag, v) {
     finished = true;
     location.hash = "";
   });
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    run(async () => {
-      if (uploading) throw Error("图片仍在上传。");
-      if (!box.hidden) {
-        $("#preview").click();
-        msg("请核对预览，再点发布。");
-        return;
-      }
-      if (
-        !confirm(
-          d.kind === "ticket"
-            ? "确认公开预览中的票根文字？原始截图不会上传到博客。"
-            : "确认将这份内容和引用的配图公开到博客？文章会进入公开 Git 历史及 RSS。",
-        )
+  async function submit() {
+    if (publishing || finished || !form.reportValidity()) return;
+    if (uploading) throw Error("图片仍在上传。");
+    if (!ticket && !box.hidden) {
+      $("#preview").click();
+      msg("请核对预览，再点发布。");
+      return;
+    }
+    if (
+      !ticket &&
+      !confirm(
+        "确认将这份内容和引用的配图公开到博客？文章会进入公开 Git 历史及 RSS。",
       )
-        return;
-      dirty = true;
+    )
+      return;
+    publishing = true;
+    form.inert = true;
+    $("#discard").disabled = true;
+    try {
+      if (!ticket || persisted !== JSON.stringify(read(d, form))) dirty = true;
       await save();
+      msg("正在发布…");
       await api("publish", { id: d.id, etag, confirm: true });
       finished = true;
       msg("已提交，正在部署。");
       location.hash = "history";
-    }, e.submitter);
+    } finally {
+      publishing = false;
+      form.inert = false;
+      $("#discard").disabled = false;
+    }
+  }
+  if (ticket) bind("#publish", submit);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    if (!ticket) run(submit, e.submitter);
   };
 }
 async function history(v) {
@@ -1141,12 +1176,29 @@ function detailInputs(d) {
 function ticketForm(d) {
   return (
     '<p class="muted">请核对识别结果。不要填写订单、证件或取票码。所有填写的字段都会公开。</p>' +
-    input("名称", "title", d.title, "text", 'required maxlength="140"') +
+    (d.monthDay && !d.date
+      ? "<p>票面日期为 " + esc(d.monthDay) + "，请选择完整的观影日期。</p>"
+      : "") +
+    input(
+      d.type === "movie" ? "片名" : "名称",
+      "title",
+      d.title,
+      "text",
+      'required maxlength="140"',
+      "ticketTitle",
+    ) +
     pair(
       select("票根类型", "type", d.type, types),
       input("日期", "date", d.date, "date", "required"),
     ) +
-    input("地点", "location", d.location, "text", 'maxlength="100"') +
+    input(
+      d.type === "movie" ? "城市" : "地点",
+      "location",
+      d.location,
+      "text",
+      'maxlength="100"',
+      "ticketLocation",
+    ) +
     '<div class="details" id="ticketDetails">' +
     detailInputs(d) +
     "</div>" +

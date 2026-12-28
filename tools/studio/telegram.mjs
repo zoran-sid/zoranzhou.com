@@ -2,7 +2,7 @@ import { check } from "./media.mjs";
 import { saveDraft, origin, call } from "./writing.mjs";
 import { types } from "./ticket-form.mjs";
 import { ticketDay } from "../../src/lib/ticket-model.ts";
-import { recognize } from "./ticket.mjs";
+import { normalizeMovie, recognize } from "./ticket.mjs";
 
 const binding = "telegram/owner";
 const webhook = origin + "/telegram";
@@ -167,15 +167,17 @@ export async function receive(env, update) {
           (k) => types[k] === name || k === name,
         );
         if (!image && type && title && ticketDay(date)) {
-          d = {
+          d = normalizeMovie({
             id: crypto.randomUUID(),
             kind: "ticket",
             type,
             title: title.slice(0, 140),
             date,
-            location: location.slice(0, 100),
+            ...(type === "movie"
+              ? { cinema: location.slice(0, 90), location: "" }
+              : { location: location.slice(0, 100) }),
             body: "",
-          };
+          });
         } else d = await recognize(env, description, image);
       } catch {
         d = {
@@ -190,7 +192,14 @@ export async function receive(env, update) {
       await saveDraft(env.PRIVATE, d);
       answer =
         (d.title
-          ? "票根草稿已保存，请核对日期、地点和座位。"
+          ? "已保存《" +
+            d.title +
+            "》" +
+            (d.date
+              ? " · " + d.date
+              : d.monthDay
+                ? " · " + d.monthDay + "，请补全年份。"
+                : "，请补全日期。")
           : "没能完整识别，已留一份空白票根，请手动填写。") +
         "\n" +
         origin +

@@ -180,6 +180,12 @@ content:
               - name: seat
                 label: 座位
                 type: string
+              - name: screeningFormat
+                label: 放映格式
+                type: string
+              - name: language
+                label: 语言
+                type: string
               - name: collectionCode
                 label: 取票码
                 type: string

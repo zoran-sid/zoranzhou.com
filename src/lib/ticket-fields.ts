@@ -3,6 +3,8 @@ import type { TicketType } from "./ticket-model";
 
 const labels = {
   cinema: ["影院", "Cinema"],
+  screeningFormat: ["放映格式", "Format"],
+  language: ["语言", "Language"],
   startTime: ["开始", "Starts"],
   endTime: ["结束", "Ends"],
   auditorium: ["影厅", "Screen"],
@@ -61,6 +63,8 @@ export const ticketFieldOrder: Record<TicketType, readonly FieldKey[]> = {
     "endTime",
     "auditorium",
     "seat",
+    "screeningFormat",
+    "language",
     "collectionCode",
   ],
   performance,

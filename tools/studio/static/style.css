@@ -333,6 +333,9 @@ svg {
 .details label {
   margin-block: 0.4rem;
 }
+.details label:has(input:is([name="cinema"], [name="seat"])) {
+  grid-column: 1 / -1;
+}
 .proof {
   padding: 1.2rem;
   background: color-mix(in srgb, var(--accent) 9%, transparent);
