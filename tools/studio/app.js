@@ -733,6 +733,8 @@ async function history(v) {
                   r.sha +
                   '">查看提交 ↗</a><button data-check="' +
                   r.sha +
+                  '" data-entry="' +
+                  esc(r.id) +
                   '">部署状态</button>' +
                   (!r.undone && !undone.has(r.id)
                     ? '<button class="danger" data-undo="' +
@@ -770,10 +772,16 @@ async function history(v) {
   main.querySelectorAll("[data-check]").forEach((b, i) => {
     b.onclick = () =>
       run(async () => {
-        const { state } = await api("checks", { sha: b.dataset.check });
+        const { state } = await api("checks", {
+          sha: b.dataset.check,
+          id: b.dataset.entry,
+        });
         b.textContent =
           {
             success: "部署成功",
+            published: "票根已上线",
+            checking: "核对票根中",
+            skipped: "已跳过",
             failure: "构建失败",
             cancelled: "已取消",
             queued: "等待构建",
@@ -787,7 +795,15 @@ async function history(v) {
         b.click();
         if (count > 0)
           setTimeout(() => {
-            if (["正在部署", "等待构建", "部署状态"].includes(b.textContent))
+            if (
+              [
+                "正在部署",
+                "等待构建",
+                "部署状态",
+                "核对票根中",
+                "尚无部署结果",
+              ].includes(b.textContent)
+            )
               poll(count - 1);
           }, 15000);
       };

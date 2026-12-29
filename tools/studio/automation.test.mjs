@@ -397,3 +397,121 @@ test("a previous writing version restores to an independent draft", async () => 
   assert.equal((await api("draft", copy)).draft.body, "初稿");
   assert.equal((await api("draft", { id })).draft.body, "新版");
 });
+
+const ticketId = "e890a3b3-6ce1-4d16-b10d-1c98a04456a8";
+const ticketEntry = {
+  sha: "d".repeat(40),
+  path: "src/content/tickets/ticket-" + ticketId + ".md",
+  href: "https://zoranzhou.com/zh-CN/tickets/" + ticketId + "/",
+  message: "发布票根《Other Mommy 衣橱里的妈妈咪》",
+  at: new Date(Date.now() - 35 * 60000).toISOString(),
+};
+function ticketPage(url = ticketEntry.href) {
+  return new Response(
+    '<link rel="canonical" href="' +
+      url +
+      '"><article class="ticket-detail"></article>',
+    { headers: { "content-type": "text/html; charset=utf-8" } },
+  );
+}
+test("a skipped build followed by a live ticket is confirmed without a timeout alert", async (t) => {
+  const env = studio();
+  await env.PRIVATE.put("telegram/owner", JSON.stringify({ chat: 42 }));
+  const requests = [];
+  let visible = false;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requests.push(String(url));
+    return visible ? ticketPage() : ticketPage("https://zoranzhou.com/zh-CN/");
+  });
+  const key = "deploy/" + ticketEntry.sha;
+  for (const state of ["queued", "in_progress", "skipped", "unknown"]) {
+    await watch(env, ticketEntry);
+    const connect = async () => async () => ({
+      check_runs: [{ name: "Cloudflare Pages", status: state }],
+    });
+    await deployments(env, connect);
+    const health = await (await env.PRIVATE.get("health/publish")).json();
+    assert.equal(health.status, "待核实");
+    assert.ok(await env.PRIVATE.get(key));
+  }
+  visible = true;
+  await deployments(
+    env,
+    async () => assert.fail("the live detail page suffices"),
+    true,
+  );
+  assert.equal(await env.PRIVATE.get(key), undefined);
+  assert.equal(
+    (await (await env.PRIVATE.get("health/publish")).json()).status,
+    "正常",
+  );
+  assert.deepEqual(requests, Array(5).fill(ticketEntry.href));
+});
+test("previous timeout is reconciled even after the queue item was discarded", async (t) => {
+  const env = studio();
+  const stale = {
+    name: "工作室发布",
+    status: "异常",
+    info: ticketEntry.message + " · 部署等待超过 30 分钟",
+    url: ticketEntry.href,
+    sha: ticketEntry.sha,
+  };
+  await env.PRIVATE.put("health/publish", JSON.stringify(stale));
+  let live = false;
+  t.mock.method(globalThis, "fetch", async () =>
+    live ? ticketPage() : new Response("offline", { status: 503 }),
+  );
+  await deployments(env);
+  assert.deepEqual(
+    await (await env.PRIVATE.get("health/publish")).json(),
+    stale,
+  );
+  live = true;
+  await deployments(env);
+  const row = await (await env.PRIVATE.get("health/publish")).json();
+  assert.equal(row.status, "正常");
+  assert.equal(row.info, ticketEntry.message + " · 票根详情已上线");
+  assert.equal(row.sha, ticketEntry.sha);
+});
+test("a late check cannot overwrite the newest publication", async (t) => {
+  const env = studio();
+  const newer = {
+    ...ticketEntry,
+    sha: "a".repeat(40),
+    at: new Date().toISOString(),
+  };
+  t.mock.method(globalThis, "fetch", async () => ticketPage());
+  await watch(env, newer);
+  await deployments(env);
+  await watch(env, ticketEntry);
+  await deployments(env);
+  assert.equal(
+    (await (await env.PRIVATE.get("health/publish")).json()).sha,
+    newer.sha,
+  );
+});
+test("history can confirm a live ticket independently of GitHub checks", async (t) => {
+  const env = studio(),
+    id = crypto.randomUUID(),
+    sid = crypto.randomUUID(),
+    origin = "https://admin.zoranzhou.com";
+  await env.PRIVATE.put("session/" + sid, String(Date.now() + 60000));
+  await env.PRIVATE.put(
+    "history/" + id,
+    JSON.stringify({ ...ticketEntry, id }),
+  );
+  t.mock.method(globalThis, "fetch", async () => ticketPage());
+  const response = await worker.fetch(
+    new Request(origin + "/api/checks", {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "X-Studio": "1",
+        Cookie: "__Host-login=" + sid,
+      },
+      body: JSON.stringify({ id, sha: ticketEntry.sha }),
+    }),
+    env,
+  );
+  assert.deepEqual(await response.json(), { state: "published" });
+});

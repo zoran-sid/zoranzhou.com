@@ -7,6 +7,8 @@ import {
   schedule,
   watch,
   checkRun,
+  isTicket,
+  verify,
 } from "./automation.mjs";
 import { recognize } from "./ticket.mjs";
 import { weekly } from "./week.mjs";
@@ -112,7 +114,7 @@ async function api(request, env, session) {
       return panel(env);
     case "inspect":
       await job(env, "inspection", "手动巡检", inspect);
-      await deployments(env);
+      await deployments(env, repository, true);
       return panel(env);
     case "pair":
       return pair(env);
@@ -244,8 +246,19 @@ async function api(request, env, session) {
         .slice(0, 60);
     case "checks": {
       check(/^[a-f0-9]{40}$/.test(d.sha));
+      const entry =
+        uid.test(d.id) && (await (await vault.get("history/" + d.id))?.json());
+      const ticket = entry?.sha === d.sha && isTicket(entry);
+      if (ticket && (await verify(entry).catch(() => null)))
+        return { state: "published" };
       const git = await repository(env);
-      return { state: await checkRun(git, d.sha) };
+      const state = await checkRun(git, d.sha);
+      if (
+        ticket &&
+        ["success", "skipped", "stale", "neutral", "cancelled"].includes(state)
+      )
+        return { state: "checking" };
+      return { state };
     }
     case "media":
       return catalogue(env, d.type);
