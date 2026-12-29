@@ -611,6 +611,7 @@ async function history(v) {
             failure: "构建失败",
             cancelled: "已取消",
             queued: "等待构建",
+            unknown: "尚无部署结果",
             in_progress: "正在部署",
           }[state] || state;
       }, b);
@@ -1295,8 +1296,8 @@ async function automation(v, data) {
         '<div class="actions"><button class="primary" id="inspect">立即巡检</button><a href="#history">发布与备份 ›</a></div>' +
         "<h2>Telegram</h2><p>" +
         (paired
-          ? "已绑定私人聊天。部署结果、周记与异常提醒会发到这里。"
-          : "绑定你的私人聊天，接收部署结果、周记与异常提醒。") +
+          ? "已绑定私人聊天。仅在确认故障时主动提醒，任务恢复后不再发消息。"
+          : "绑定你的私人聊天，接收故障提醒。") +
         "</p>" +
         '<div class="actions">' +
         (paired

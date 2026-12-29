@@ -1,6 +1,5 @@
-import { brief, saveDraft, voice, origin } from "./writing.mjs";
+import { brief, saveDraft, voice } from "./writing.mjs";
 import { generate } from "./ticket.mjs";
-import { notify } from "./telegram.mjs";
 
 const iso = (ms) => new Date(ms + 28800000).toISOString().slice(0, 10);
 export async function weekly(env, now = Date.now()) {
@@ -73,21 +72,4 @@ export async function weekly(env, now = Date.now()) {
     throw e;
   }
   return { id, fallback };
-}
-export async function sunday(env) {
-  const result = await weekly(env);
-  if (result.finished) return result;
-  await notify(
-    env,
-    result.empty
-      ? "本周没有新增公开素材，已跳过周记。"
-      : (result.fallback
-          ? "周记生成未完成，已保存素材提纲。"
-          : "周记草稿已整理，请审阅。") +
-          "\n" +
-          origin +
-          "/#draft/" +
-          result.id,
-  );
-  return result;
 }

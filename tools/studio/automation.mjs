@@ -2,7 +2,7 @@ import { repository } from "./github.mjs";
 import { list } from "./media.mjs";
 import { origin } from "./writing.mjs";
 import { notify, owner, botHealth } from "./telegram.mjs";
-import { sunday } from "./week.mjs";
+import { weekly } from "./week.mjs";
 
 const dashboard = origin + "/#automation";
 const flows = {
@@ -26,21 +26,16 @@ export async function report(
 ) {
   const path = "health/" + key;
   const old = await get(env, path);
-  const problem = status === "异常";
-  const changed = problem
-    ? old?.status !== "异常" || old?.info !== info
-    : old?.status === "异常" && status === "正常";
   const row = { key, name, status, info, at, url };
-  if (changed || old?.pending) {
-    try {
-      if (problem || status === "正常")
-        await notify(
-          env,
-          name + (problem ? "异常" : "已恢复") + "\n" + info + "\n" + dashboard,
-        );
-    } catch {
-      row.pending = true;
-    }
+  // Keep the incident open through unknown results and in-progress retries.
+  const active = old?.alerted ?? (old?.status === "异常" && !old.pending);
+  if (status === "异常" && !active) {
+    row.alerted = await notify(
+      env,
+      name + "异常\n" + info + "\n" + dashboard,
+    ).catch(() => false);
+  } else if (status !== "正常") {
+    row.alerted = active;
   }
   await put(env, path, row);
   return row;
@@ -48,7 +43,7 @@ export async function report(
 export async function checkRun(git, sha) {
   const runs = (await git("/commits/" + sha + "/check-runs")).check_runs;
   const run = runs.find((r) => r.name === "Cloudflare Pages");
-  return run?.conclusion || run?.status || "queued";
+  return run?.conclusion || run?.status || "unknown";
 }
 async function read(url) {
   const r = await fetch(url, {
@@ -77,12 +72,12 @@ export async function verify(entry) {
 export async function watch(env, entry) {
   await put(env, "deploy/" + entry.sha, entry);
 }
-export async function deployments(env) {
+export async function deployments(env, connect = repository) {
   const queue = (await list(env.PRIVATE, "deploy/"))
     .sort((a, b) => a.uploaded - b.uploaded)
     .slice(0, 5);
   if (!queue.length) return;
-  const git = await repository(env);
+  const git = await connect(env);
   for (const file of queue) {
     const entry = await get(env, file.key);
     if (!entry) continue;
@@ -96,16 +91,27 @@ export async function deployments(env) {
         status = "正常";
       } catch {
         info = "页面或 RSS 尚未验证";
-        if (age > 1800000) status = "异常";
+        if (age > 1800000 && entry.verificationFailed) status = "异常";
+        else if (!entry.verificationFailed)
+          await put(env, file.key, { ...entry, verificationFailed: true });
       }
+    } else if (["cancelled", "skipped", "neutral", "stale"].includes(state)) {
+      status = "已跳过";
+      info = state;
+    } else if (conclusion(state) === "异常") {
+      status = "异常";
+      info = "构建未完成 · " + state;
     } else if (
       !["queued", "in_progress", "pending", "waiting", "requested"].includes(
         state,
-      ) ||
-      age > 1800000
+      )
     ) {
+      info = "尚无部署结果";
+      // Don't block newer publications behind missing check runs indefinitely.
+      if (age > 1800000) status = "待核实";
+    } else if (age > 1800000) {
       status = "异常";
-      info = age > 1800000 ? "部署等待超过 30 分钟" : "构建未完成 · " + state;
+      info = "部署等待超过 30 分钟";
     }
     const row = {
       name: "工作室发布",
@@ -117,16 +123,36 @@ export async function deployments(env) {
     };
     await put(env, "health/publish", row);
     if (status === "进行中") continue;
-    await notify(
-      env,
-      (status === "正常" ? "已上线" : "发布异常") +
-        " · " +
-        row.info +
-        "\n" +
-        row.url,
-    );
+    if (status === "异常") {
+      if (state === "success") {
+        await notify(env, "发布异常 · " + row.info + "\n" + row.url);
+      } else {
+        // The hourly inspection checks the same build. Share its incident.
+        await report(
+          env,
+          "pages",
+          "主站部署",
+          status,
+          row.info,
+          row.at,
+          row.url,
+        );
+      }
+    }
     await env.PRIVATE.delete(file.key);
   }
+}
+// Missing status, a cancelled run or a skipped job do not demonstrate a failure.
+function conclusion(value) {
+  if (value === "success") return "正常";
+  return [
+    "failure",
+    "timed_out",
+    "action_required",
+    "startup_failure",
+  ].includes(value)
+    ? "异常"
+    : "等待";
 }
 export async function inspect(env) {
   try {
@@ -140,9 +166,7 @@ export async function inspect(env) {
       const stale =
         !finished && Date.now() - Date.parse(run.started_at) > 1800000;
       const status = finished
-        ? run.conclusion === "success"
-          ? "正常"
-          : "异常"
+        ? conclusion(run.conclusion)
         : stale
           ? "异常"
           : "进行中";
@@ -161,8 +185,8 @@ export async function inspect(env) {
       env,
       "pages",
       "主站部署",
-      "异常",
-      "无法读取 Cloudflare Pages 状态",
+      "待核实",
+      "暂时无法读取 Cloudflare Pages 状态",
     );
   }
   for (const [key, name] of Object.entries(flows)) {
@@ -190,9 +214,7 @@ export async function inspect(env) {
         ? "异常"
         : ongoing
           ? "进行中"
-          : run.conclusion === "success"
-            ? "正常"
-            : "异常";
+          : conclusion(run.conclusion);
       await report(
         env,
         key,
@@ -209,7 +231,15 @@ export async function inspect(env) {
         run.html_url,
       );
     } catch {
-      await report(env, key, name, "异常", "无法读取工作流状态", time(), url);
+      await report(
+        env,
+        key,
+        name,
+        "待核实",
+        "暂时无法读取工作流状态",
+        time(),
+        url,
+      );
     }
   }
   try {
@@ -219,7 +249,15 @@ export async function inspect(env) {
     if (!rss.includes("<item>")) throw Error();
     await report(env, "site", "网站与 RSS", "正常", "中文首页与订阅可访问");
   } catch {
-    await report(env, "site", "网站与 RSS", "异常", "首页或订阅不可访问");
+    const old = await get(env, "health/site");
+    const repeated = ["待核实", "异常"].includes(old?.status);
+    await report(
+      env,
+      "site",
+      "网站与 RSS",
+      repeated ? "异常" : "待核实",
+      "首页或订阅不可访问",
+    );
   }
   const last = await (await env.PRIVATE.get("backup/last"))?.text();
   if (!last || Date.now() - Date.parse(last) > 36 * 3600000)
@@ -236,13 +274,14 @@ export async function inspect(env) {
   if (await owner(env)) {
     const issue = await (await env.PRIVATE.get("automation/bot-error"))?.text();
     const ok =
-      (await botHealth(env).catch(() => false)) &&
-      !(Date.now() - Date.parse(issue) < 3600000);
+      Date.now() - Date.parse(issue) < 3600000
+        ? false
+        : await botHealth(env).catch(() => null);
     await report(
       env,
       "bot",
       "Telegram",
-      ok ? "正常" : "异常",
+      ok === null ? "待核实" : ok ? "正常" : "异常",
       ok ? "回调已连接" : "检查机器人令牌与回调",
     );
   }
@@ -276,7 +315,7 @@ export async function schedule(event, env, backup) {
   if (event.cron === "20 19 * * *")
     return job(env, "backup", "摄影与足迹备份", backup);
   if (event.cron === "0 13 * * SUN")
-    return job(env, "weekly", "周记草稿", sunday);
+    return job(env, "weekly", "周记草稿", weekly);
   if (event.cron === "45 * * * *") {
     for (const f of await list(env.PRIVATE, "telegram/seen/"))
       if (Date.now() - f.uploaded.getTime() > 48 * 3600000)
@@ -285,14 +324,14 @@ export async function schedule(event, env, backup) {
   }
   try {
     await deployments(env);
-    if ((await get(env, "health/checks"))?.status === "异常")
+    if (["异常", "待核实"].includes((await get(env, "health/checks"))?.status))
       await report(env, "checks", "部署查询", "正常", "已连接");
   } catch {
     await report(
       env,
       "checks",
       "部署查询",
-      "异常",
+      "待核实",
       "无法确认发布结果，已保留队列。",
     );
   }

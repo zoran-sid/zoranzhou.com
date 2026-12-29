@@ -4,7 +4,7 @@ import { recognize, publicTicket } from "./ticket.mjs";
 import { publish } from "./content.mjs";
 import { pair, owner, receive, webhookRequest } from "./telegram.mjs";
 import { weekly } from "./week.mjs";
-import { report, verify } from "./automation.mjs";
+import { deployments, inspect, report, verify, watch } from "./automation.mjs";
 import worker from "./worker.mjs";
 function bucket() {
   const m = new Map();
@@ -157,7 +157,7 @@ test("a Telegram movie draft can be edited, saved and reopened without overwriti
   assert.equal(reopened.etag, saved.etag);
   assert.match(publicTicket(reopened.draft).text, /9排18座/);
 });
-test("private binding, callback auth, replay protection, alerts and recovery", async (t) => {
+test("private binding, callback auth, replay protection, alerts and silent recovery", async (t) => {
   const env = studio(),
     calls = [];
   t.mock.method(globalThis, "fetch", async (url, opts) => {
@@ -202,11 +202,11 @@ test("private binding, callback auth, replay protection, alerts and recovery", a
     (await env.PRIVATE.list({ prefix: "draft/" })).objects.length,
     1,
   );
-  for (const s of ["异常", "异常", "正常", "正常"])
+  for (const s of ["异常", "待核实", "异常", "正常", "正常"])
     await report(env, "site", "网页", s);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3);
   assert.ok(calls.every((x) => x.chat_id === 42));
-  assert.match(calls.at(-1).text, /已恢复/);
+  assert.match(calls.at(-1).text, /网页异常/);
 });
 test("weekly skips empty weeks, does not overwrite and falls back to outline", async () => {
   const env = studio();
@@ -252,4 +252,87 @@ test("publication checks include RSS only for posts", async (t) => {
     await verify({ href, path: "src/content/tickets/ticket-1.md" }),
     /RSS/,
   );
+});
+test("inspection keeps unreadable GitHub states local, alerts once per failure and stays silent on success", async (t) => {
+  const env = studio(),
+    messages = [];
+  await env.PRIVATE.put("telegram/owner", JSON.stringify({ chat: 42 }));
+  await env.PRIVATE.put("backup/last", new Date().toISOString());
+  let state = "offline";
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).endsWith("/sendMessage"))
+      messages.push(JSON.parse(options.body).text);
+    if (url.includes("api.telegram.org"))
+      return Response.json({
+        ok: true,
+        result: { url: "https://admin.zoranzhou.com/telegram" },
+      });
+    if (url.includes("zoranzhou.com/zh-CN")) return new Response("<item>");
+    if (state === "offline") return new Response(null, { status: 503 });
+    const run = {
+      name: "Cloudflare Pages",
+      status: "completed",
+      conclusion: url.includes("writing.yml") ? state : "success",
+      updated_at: new Date().toISOString(),
+    };
+    return Response.json({ check_runs: [run], workflow_runs: [run] });
+  });
+  for (const value of [
+    "offline",
+    "success",
+    "skipped",
+    "cancelled",
+    "failure",
+    "offline",
+    "failure",
+    "success",
+  ]) {
+    state = value;
+    await inspect(env);
+  }
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /周记素材异常/);
+});
+
+test("deployment checks stay quiet on missing results, successes, and a single failed verification", async (t) => {
+  const env = studio(),
+    messages = [];
+  await env.PRIVATE.put("telegram/owner", JSON.stringify({ chat: 42 }));
+  const entry = {
+    sha: "demo",
+    message: "测试",
+    at: new Date(Date.now() - 3600000).toISOString(),
+  };
+  let state,
+    available = false;
+  const connect = async () => async () => ({
+    check_runs: state ? [{ name: "Cloudflare Pages", conclusion: state }] : [],
+  });
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).endsWith("/sendMessage")) {
+      messages.push(JSON.parse(options.body).text);
+      return Response.json({ ok: true });
+    }
+    return new Response("", {
+      status: available ? 200 : 503,
+      headers: { "content-type": "text/html" },
+    });
+  });
+  for (state of [undefined, "skipped", "cancelled", "success"]) {
+    await watch(env, entry);
+    await deployments(env, connect);
+    assert.equal(await env.PRIVATE.get("deploy/demo"), undefined);
+  }
+  await watch(env, { ...entry, href: "https://zoranzhou.com/zh-CN/" });
+  await deployments(env, connect);
+  assert.ok(await env.PRIVATE.get("deploy/demo"));
+  available = true;
+  await deployments(env, connect);
+  assert.equal(messages.length, 0);
+  state = "failure";
+  await watch(env, entry);
+  await deployments(env, connect);
+  await report(env, "pages", "主站部署", "异常", "failure");
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /主站部署异常/);
 });
