@@ -1,9 +1,9 @@
 import studio from "../data/studio.json";
 import type { Locale } from "./utils";
-const headline = "makes visual essays on technology and everyday life.";
+
 const zh = {
   identity: "网络与安全工程师 · 个人手记",
-  headline,
+  headline: studio["zh-CN"].headline,
   intro: studio["zh-CN"].home,
   start: "从精选博文读起",
   about: "关于我",
@@ -84,7 +84,7 @@ const zh = {
 type EditorialCopy = { [K in keyof typeof zh]: (typeof zh)[K] };
 const en: EditorialCopy = {
   identity: "NETWORK & SECURITY · PERSONAL NOTES",
-  headline,
+  headline: studio.en.headline,
   intro: studio["en"].home,
   start: "Start with selected writing",
   about: "About",

@@ -1,10 +1,12 @@
 {
   "zh-CN": {
+    "headline": "makes visual essays on technology and everyday life.",
     "home": "Exploring the world through code, words, and a camera.",
     "about": "我是 Zoran Zhou，一名在网络安全、软件开发与数据之间寻找连接的人。持续记录技术实践与生活观察。",
     "now": "正在学习 TypeScript，逐步整理 Web3 的学习路线与实践。"
   },
   "en": {
+    "headline": "makes visual essays on technology and everyday life.",
     "home": "Exploring the world through code, words, and a camera.",
     "about": "I’m Zoran Zhou, working at the intersection of network security, software development and data. I’m currently studying Applied Data Science at the Education University of Hong Kong, while documenting the technical and everyday questions that keep me curious.",
     "now": "Learning TypeScript and building up a record of Web3 study and practice."

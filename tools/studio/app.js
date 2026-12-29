@@ -138,15 +138,50 @@ function show(s, v) {
   window.scrollTo(0, 0);
   return true;
 }
+const recoveryPrefix = "studio:recovery:";
+function recovery(id) {
+  try {
+    return JSON.parse(localStorage.getItem(recoveryPrefix + id));
+  } catch {
+    return null;
+  }
+}
+function localDrafts() {
+  try {
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith(recoveryPrefix))
+      .map((k) => recovery(k.slice(recoveryPrefix.length)))
+      .filter((x) => x?.draft?.id)
+      .sort((a, b) => b.at - a.at);
+  } catch {
+    return [];
+  }
+}
 async function home(v) {
+  const pending = localDrafts();
   show(
     title("今天想记录什么？") +
+      (pending.length
+        ? "<h2>本机待同步</h2>" +
+          pending
+            .map(({ draft, at }) =>
+              link(
+                "#resume/" + draft.id,
+                draft.title || "未命名草稿",
+                stamp(at),
+              ),
+            )
+            .join("")
+        : "") +
+      '<section id="overview"></section>' +
       link("#writing", "AI 写作", "记一句灵感、整理周记素材、连接 AI") +
       menu([
         ["#new/blog", "写博客"],
+        ["#new/note", "写随记"],
         ["#new/weekly", "写周记"],
         ["#new/travel", "旅行攻略"],
-        ["#posts", "修改文章"],
+        ["#posts", "管理文章与随记"],
+        ["#history", "发布与撤回"],
       ]) +
       '<h2>私密草稿</h2><section id="drafts">正在读取…</section><h2>生活</h2>' +
       menu([
@@ -157,7 +192,7 @@ async function home(v) {
         ["#books", "书架"],
         ["#games", "游戏"],
         ["#settings", "介绍与近况"],
-        ["#history", "发布记录"],
+        ["#writing", "灵感与周记素材"],
       ]) +
       "<h2>其他入口</h2>" +
       menu([
@@ -171,6 +206,22 @@ async function home(v) {
       ]),
     v,
   );
+  api("automation")
+    .then(({ tasks, pending }) => {
+      if (version !== v) return;
+      const issues = tasks.filter(
+        (t) => t.status === "异常" || t.status === "待核实",
+      );
+      $("#overview").innerHTML =
+        (pending ? link("#history", pending + " 项发布待验证") : "") +
+        issues
+          .map((t) => link("#automation", t.name + " · " + t.status, t.info))
+          .join("");
+    })
+    .catch(() => {
+      if (version === v)
+        $("#overview").innerHTML = link("#automation", "暂时无法读取任务状态");
+    });
   const data = await api("drafts");
   if (version === v)
     $("#drafts").innerHTML =
@@ -199,6 +250,7 @@ async function compress(file) {
   }
 }
 const kindsText = {
+  note: "随记",
   ticket: "票根",
   blog: "博客",
   weekly: "周记",
@@ -209,7 +261,8 @@ const kindsText = {
 };
 const langs = { "zh-CN": "中文", en: "English" };
 const labels = {
-  home: "首页两行介绍",
+  headline: "首页主标题 · 接在 Zoran 后面",
+  home: "首页副标题",
   about: "关于我 · 简介",
   now: "近况 · 此刻",
 };
@@ -227,7 +280,10 @@ function fields(d) {
               input(
                 labels[k],
                 lang + k,
-                d.copy[lang][k],
+                d.copy[lang][k] ??
+                  (k === "headline"
+                    ? "makes visual essays on technology and everyday life."
+                    : ""),
                 "area",
                 'required maxlength="1000"',
               ),
@@ -283,6 +339,9 @@ function fields(d) {
         d.path ? { [d.lang]: langs[d.lang] } : langs,
       ),
     ) +
+    (d.kind === "note"
+      ? input("时间 · 香港", "clock", d.clock, "time", "required")
+      : "") +
     input(
       "正文 · Markdown",
       "body",
@@ -366,13 +425,33 @@ function preview(d) {
     " · " +
     langs[d.lang] +
     " · " +
-    (d.kind === "travel" ? "旅行攻略" : "博客") +
+    kindsText[d.kind] +
     "及 RSS</small>" +
     title(d.title) +
     safe
   );
 }
-function edit(d, etag, v) {
+function edit(d, etag, v, recovered = false) {
+  const key = recoveryPrefix + d.id;
+  const local = recovery(d.id);
+  if (local && !recovered) {
+    if (
+      !show(
+        title("发现未同步的修改") +
+          link("#resume/" + d.id, "继续本机版本", stamp(local.at)) +
+          '<button id="cloudOnly">放弃本机修改，读取云端</button>',
+        v,
+      )
+    )
+      return;
+    bind("#cloudOnly", () => {
+      if (confirm("确认删除这份本机修改？")) {
+        localStorage.removeItem(key);
+        edit(d, etag, v);
+      }
+    });
+    return;
+  }
   const ticket = d.kind === "ticket";
   const publishLabel = ticket ? "发布票根" : "预览并发布";
   if (
@@ -384,7 +463,7 @@ function edit(d, etag, v) {
         (ticket ? "button" : "submit") +
         '" id="publish">' +
         publishLabel +
-        '</button></div></form><button id="discard" class="danger">删除草稿</button>',
+        '</button></div></form><details id="versions" hidden><summary>历史版本</summary><section></section></details><button id="discard" class="danger">删除草稿</button>',
       v,
     )
   )
@@ -400,6 +479,67 @@ function edit(d, etag, v) {
     timeout,
     uploading = false,
     finished = false;
+  const currentHash = () =>
+    location.hash === "#resume/" + d.id ||
+    location.hash === "#draft/" + d.id ||
+    (version === v && !navigating);
+  let navigating = false;
+  const writing = ["blog", "note", "travel", "weekly"].includes(d.kind);
+  const versions = $("#versions");
+  if (writing) {
+    versions.hidden = false;
+    versions.ontoggle = () =>
+      run(async () => {
+        if (!versions.open) return;
+        const list = await api("versions", { id: d.id });
+        const pane = versions.querySelector("section");
+        pane.innerHTML =
+          list
+            .map(
+              (item) =>
+                '<button type="button" data-slot="' +
+                esc(item.slot) +
+                '">' +
+                stamp(item.at) +
+                " · 恢复为副本</button>",
+            )
+            .join("<br>") ||
+          "<small>修改已保存的草稿后，每十分钟保留一个版本。</small>";
+        for (const button of pane.querySelectorAll("button"))
+          button.onclick = () =>
+            run(async () => {
+              await save();
+              const result = await api("restoreVersion", {
+                id: d.id,
+                slot: button.dataset.slot,
+              });
+              location.hash = "draft/" + result.id;
+            }, button);
+      });
+  }
+  let snapshot = local?.token;
+  function clearLocal() {
+    try {
+      if (snapshot && recovery(d.id)?.token === snapshot)
+        localStorage.removeItem(key);
+    } catch {}
+  }
+  function remember() {
+    if (!writing) return false;
+    try {
+      const token = uuid();
+      localStorage.setItem(
+        key,
+        JSON.stringify({ token, draft: read(d, form), etag, at: Date.now() }),
+      );
+      snapshot = token;
+      if (currentHash() && location.hash !== "#resume/" + d.id)
+        window.history.replaceState(null, "", "#resume/" + d.id);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function save() {
     clearTimeout(timeout);
     saving = saving
@@ -412,10 +552,19 @@ function edit(d, etag, v) {
         try {
           etag = (await api("save", { draft, etag })).etag;
           if (ticket) persisted = JSON.stringify(draft);
+          if (dirty) {
+            remember();
+            return;
+          }
+          clearLocal();
+          if (writing && currentHash() && location.hash !== "#draft/" + d.id)
+            window.history.replaceState(null, "", "#draft/" + d.id);
           saved.textContent = "已私密保存 · " + new Date().toLocaleTimeString();
         } catch (e) {
           dirty = true;
-          saved.textContent = e.message;
+          saved.textContent =
+            (remember() ? "已保存在本机 · " : "云端未保存 · ") +
+            (e instanceof TypeError ? "网络连接失败，联网后重试" : e.message);
           throw e;
         }
       });
@@ -423,7 +572,7 @@ function edit(d, etag, v) {
   }
   function changed() {
     dirty = true;
-    saved.textContent = "待保存";
+    saved.textContent = remember() ? "已保存在本机 · 待同步" : "待保存";
     clearTimeout(timeout);
     timeout = setTimeout(() => run(save), 1100);
   }
@@ -443,17 +592,32 @@ function edit(d, etag, v) {
   const flush = () => {
     if (document.hidden && dirty) run(save);
   };
+  const retry = () => {
+    if (dirty && !finished) run(save);
+  };
+  window.addEventListener("online", retry);
+  if (recovered) {
+    changed();
+    saved.textContent = "已恢复本机修改 · 待同步";
+  }
   document.addEventListener("visibilitychange", flush);
   leave = async () => {
     if (publishing && !finished) throw Error("正在发布，请稍候。");
     if (uploading) throw Error("请等待图片完成上传。");
-    if (!finished) await save();
+    navigating = true;
+    try {
+      if (!finished) await save();
+    } finally {
+      navigating = false;
+    }
+    if (dirty && !finished) throw Error("还有修改待保存。");
+    window.removeEventListener("online", retry);
     document.removeEventListener("visibilitychange", flush);
   };
   bind("#save", async () => {
     dirty = true;
     await save();
-    msg("草稿已保存");
+    if (!dirty) msg("草稿已保存");
   });
   bind("#preview", () => {
     if (article.hidden) {
@@ -498,6 +662,7 @@ function edit(d, etag, v) {
     clearTimeout(timeout);
     await saving.catch(() => {});
     if (etag) await api("discard", { id: d.id, etag });
+    clearLocal();
     finished = true;
     location.hash = "";
   });
@@ -524,6 +689,7 @@ function edit(d, etag, v) {
       await save();
       msg("正在发布…");
       await api("publish", { id: d.id, etag, confirm: true });
+      clearLocal();
       finished = true;
       msg("已提交，正在部署。");
       location.hash = "history";
@@ -895,7 +1061,7 @@ async function route() {
   if (page === "writing") return writing(v);
   if (page === "history") return history(v);
   if (page === "track" || page === "photo") return media(page, arg, v);
-  if (page === "new" && ["blog", "travel", "weekly"].includes(arg)) {
+  if (page === "new" && ["blog", "note", "travel", "weekly"].includes(arg)) {
     const weekly = arg === "weekly";
     const next = weekly
       ? 1 +
@@ -906,6 +1072,10 @@ async function route() {
     return edit(
       {
         kind: arg,
+        clock:
+          arg === "note"
+            ? new Date(Date.now() + 28800000).toISOString().slice(11, 16)
+            : undefined,
         id,
         lang: "zh-CN",
         date: now(),
@@ -917,6 +1087,48 @@ async function route() {
       null,
       v,
     );
+  }
+  if (page === "resume") {
+    const local = recovery(arg);
+    if (!local) {
+      location.replace("#draft/" + arg);
+      return;
+    }
+    const { draft, etag } = local;
+    // A fresh ID keeps a conflicting edit independent from the cloud version.
+    let remote;
+    try {
+      remote = await api("draft", { id: arg });
+    } catch (e) {
+      if (etag && !e.message.includes("草稿已删除")) {
+        edit(draft, etag, v, true);
+        return;
+      }
+    }
+    if (version !== v) return;
+    if (remote && JSON.stringify(remote.draft) === JSON.stringify(draft)) {
+      localStorage.removeItem(recoveryPrefix + arg);
+      return edit(remote.draft, remote.etag, v);
+    }
+    if ((remote?.etag || null) !== (etag || null)) {
+      if (
+        !show(
+          title("云端版本已变动") +
+            '<p>本机文字可以另存为私密草稿，原稿保留。</p><button id="fork">另存本机版本</button>' +
+            link("#", "回到工作室"),
+          v,
+        )
+      )
+        return;
+      bind("#fork", async () => {
+        const copy = { ...draft, id: uuid() };
+        await api("save", { draft: copy });
+        localStorage.removeItem(recoveryPrefix + arg);
+        location.replace("#draft/" + copy.id);
+      });
+      return;
+    }
+    return edit(draft, etag, v, true);
   }
   if (page === "draft") {
     const { draft, etag } = await api("draft", { id: arg });
@@ -940,21 +1152,50 @@ async function route() {
         null,
         v,
       );
-    const files = await api("load");
-    return show(
-      title("修改文章") +
-        '<p class="muted">选择原文件，发布时保留原网址。</p>' +
-        files
-          .map((path) =>
+    const posts = await api("posts");
+    if (
+      !show(
+        title("管理文章与随记") +
+          input("搜索标题、语言或文件名", "filter", "", "search") +
+          '<section id="postList"></section>',
+        v,
+      )
+    )
+      return;
+    const filter = $('[name="filter"]');
+    const renderPosts = () => {
+      const term = filter.value.trim().toLowerCase();
+      $("#postList").innerHTML =
+        posts
+          .filter((p) =>
+            [p.title, p.path, p.lang, langs[p.lang]]
+              .join(" ")
+              .toLowerCase()
+              .includes(term),
+          )
+          .map((p) =>
             link(
-              "#posts/" + encodeURIComponent(path),
-              path.split("/").pop().slice(0, -3),
-              path.split("/")[2],
+              p.editable
+                ? "#posts/" + encodeURIComponent(p.path)
+                : "https://github.com/zoran-sid/zoranzhou.com/blob/main/" +
+                    p.path.split("/").map(encodeURIComponent).join("/"),
+              p.title,
+              [
+                p.date,
+                langs[p.lang],
+                p.empty && "缺少正文",
+                p.unpaired && "缺少译文",
+                !p.editable && "GitHub 查看",
+              ]
+                .filter(Boolean)
+                .join(" · "),
             ),
           )
-          .join(""),
-      v,
-    );
+          .join("") || "<p>没有找到匹配的内容。</p>";
+    };
+    filter.oninput = renderPosts;
+    renderPosts();
+    return;
   }
   if (page === "books" || page === "games") {
     const { rows, sha } = await api("load", { kind: page });
@@ -1032,6 +1273,17 @@ async function writing(v) {
       window.prompt("请长按复制", text);
     }
   };
+  const ideaKey = "studio:idea";
+  try {
+    area.value = localStorage.getItem(ideaKey) || "";
+  } catch {}
+  area.oninput = () => {
+    try {
+      localStorage.setItem(ideaKey, area.value);
+    } catch {
+      msg("本机空间不足，请及时保存灵感。");
+    }
+  };
   bind("#copyEndpoint", () => copy($("#endpoint").textContent));
   async function ideas(offset = 0) {
     const { items, next } = await api("ideas", { offset });
@@ -1066,7 +1318,12 @@ async function writing(v) {
     const text = area.value.trim();
     if (!text) throw Error("先写一句话。");
     await api("idea", { text });
-    if (area.value.trim() === text) area.value = "";
+    if (area.value.trim() === text) {
+      area.value = "";
+      try {
+        localStorage.removeItem(ideaKey);
+      } catch {}
+    }
     msg("已保存到灵感箱");
     await ideas();
   });
@@ -1305,7 +1562,7 @@ async function automation(v, data) {
           : '<button id="pair">生成一次性绑定链接</button>') +
         '</div><div id="pairLink"></div>' +
         '<p class="muted">直接发票根照片或 /ticket 加文字，发 /idea 加一句话记录灵感。图片由 Cloudflare AI 识别，发送前请遮住个人资料。</p>' +
-        '<h2>周记</h2><p>香港时间每周日 21:00 整理近七天的公开素材，生成私密草稿。没有新记录时自动跳过。</p><button id="weekly">整理近七天</button>' +
+        '<h2>周记</h2><p>香港时间每周日 21:00 整理公开记录并生成私密草稿。绑定 Telegram 后，每周收到一条汇总、灵感摘录和选题。</p><button id="weekly">整理近七天</button>' +
         '<h2>任务记录</h2><p class="muted">每小时检查同步与网站，每五分钟核对待部署记录。点工作流可在 GitHub 查看详情或重跑。</p>' +
         (rows || "<p>点击「立即巡检」获取首次结果。</p>") +
         link(

@@ -15,27 +15,39 @@ export function initTicketFilters() {
       const count = root.querySelector<HTMLElement>("[data-ticket-count]");
       const zh = root.dataset.locale === "zh-CN";
       let selected = "all";
-      let expanded = false;
+      let rows = 2;
+      let complete = false;
 
       // Follow the actual auto-fill tracks, including on rotation or zoom.
       const render = () => {
         const columns =
           getComputedStyle(grid).gridTemplateColumns.split(" ").length;
-        const limit = columns * 2;
+        const limit = columns * rows;
         let total = 0;
         items.forEach((item) => {
           const matches =
             selected === "all" || item.dataset.ticketItem === selected;
           if (matches) total++;
-          item.hidden = !matches || (!expanded && total > limit);
+          item.hidden = !matches || total > limit;
+          if (!item.hidden) {
+            const poster = item.querySelector<HTMLImageElement>(
+              "[data-film-poster][data-src]",
+            );
+            if (poster?.dataset.src) {
+              poster.src = poster.dataset.src;
+              delete poster.dataset.src;
+            }
+          }
         });
         if (count)
           count.textContent = zh
             ? `${total} 张票根 · 按日期由近到远`
             : `${total} ${total === 1 ? "ticket" : "tickets"} · newest first`;
-        toggle.hidden = total <= limit;
+        complete = total <= limit;
+        toggle.hidden = total <= columns * 2;
+        const expanded = rows > 2;
         toggle.setAttribute("aria-expanded", String(expanded));
-        toggle.textContent = expanded
+        toggle.textContent = complete
           ? zh
             ? "收起"
             : "Show less"
@@ -47,7 +59,7 @@ export function initTicketFilters() {
       buttons.forEach((button) =>
         button.addEventListener("click", () => {
           selected = button.dataset.ticketFilter ?? "all";
-          expanded = false;
+          rows = 2;
           buttons.forEach((control) =>
             control.setAttribute("aria-pressed", String(control === button)),
           );
@@ -55,9 +67,9 @@ export function initTicketFilters() {
         }),
       );
       toggle.addEventListener("click", () => {
-        expanded = !expanded;
+        rows = complete ? 2 : rows + 2;
         render();
-        if (!expanded) toggle.scrollIntoView({ block: "nearest" });
+        if (rows === 2) toggle.scrollIntoView({ block: "nearest" });
       });
       render();
       new ResizeObserver(render).observe(grid);

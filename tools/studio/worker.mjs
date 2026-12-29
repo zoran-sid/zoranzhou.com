@@ -11,7 +11,7 @@ import {
 import { recognize } from "./ticket.mjs";
 import { weekly } from "./week.mjs";
 import { identify, repository } from "./github.mjs";
-import { loadContent, publish, undo } from "./content.mjs";
+import { cataloguePosts, loadContent, publish, undo } from "./content.mjs";
 import {
   check,
   list,
@@ -149,6 +149,22 @@ async function api(request, env, session) {
       check(file, "草稿已删除。");
       return { draft: await file.json(), etag: file.etag };
     }
+    case "versions": {
+      check(uid.test(d.id));
+      return (await list(vault, "versions/" + d.id + "/"))
+        .sort((a, b) => b.uploaded - a.uploaded)
+        .slice(0, 12)
+        .map((f) => ({ slot: f.key.split("/").pop(), at: f.uploaded }));
+    }
+    case "restoreVersion": {
+      check(uid.test(d.id) && /^\d+$/.test(d.slot));
+      const file = await vault.get("versions/" + d.id + "/" + d.slot);
+      check(file, "该版本已过期。");
+      const copy = await file.json();
+      copy.id = nonce();
+      await saveDraft(vault, copy);
+      return { id: copy.id };
+    }
     case "save":
       return saveDraft(vault, d.draft, d.etag);
     case "brief":
@@ -184,6 +200,21 @@ async function api(request, env, session) {
       check(f && f.etag === d.etag, "请重新读取草稿。");
       await vault.delete(key);
       return {};
+    }
+    case "posts": {
+      const items = await cataloguePosts(env, await repository(env));
+      return items
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((item) => ({
+          ...item,
+          unpaired:
+            item.translationKey &&
+            !items.some(
+              (other) =>
+                other.translationKey === item.translationKey &&
+                other.lang !== item.lang,
+            ),
+        }));
     }
     case "load":
       return loadContent(await repository(env), d);
@@ -270,7 +301,8 @@ async function handle(request, env) {
       (["writing", "history", "automation", "ticket", "track/new"].includes(
         open,
       ) ||
-        (open?.startsWith("draft/") && uid.test(open.slice(6))))
+        (open?.startsWith("draft/") && uid.test(open.slice(6))) ||
+        (open?.startsWith("resume/") && uid.test(open.slice(7))))
     )
       await env.OAUTH_KV.put("resume:" + state, "/#" + open, {
         expirationTtl: 600,

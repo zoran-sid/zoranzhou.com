@@ -309,3 +309,37 @@ test("only the main repository workflow and supported OAuth destinations qualify
   assert.ok(allowedRedirect("https://claude.ai/api/mcp/auth_callback"));
   assert.ok(!allowedRedirect("https://example.org/"));
 });
+test("publication rejects real slug collisions, incomplete Markdown and missing files before a write", async () => {
+  const paths = [
+    "weekly-2026-12-26.zh-CN.md",
+    "taiwan-seven-days-2026.mdx",
+  ].map((name) => "src/content/blog/" + name);
+  const git = async (path, method) => {
+    assert.equal(method, undefined);
+    if (path.startsWith("/git/trees/"))
+      return { tree: paths.map((path) => ({ path, type: "blob" })) };
+    return {
+      content: readFileSync(paths.find((p) => path.includes(p))).toString(
+        "base64",
+      ),
+    };
+  };
+  for (const slug of ["weekly-2026-12-26", "taiwan-seven-days-2026"])
+    await assert.rejects(publish({}, git, { ...draft, slug }), /网址已使用/);
+  await assert.rejects(
+    publish({}, git, { ...draft, body: "~~~js\n123" }),
+    /结束标记/,
+  );
+  await assert.rejects(
+    publish({}, git, { ...draft, body: "![](/missing.png)" }),
+    /找不到站内配图/,
+  );
+  const note = prepare({
+    ...draft,
+    kind: "note",
+    slug: draft.id,
+    clock: "19:03",
+  });
+  assert.match(note.path, /blog\/notes\/note-/);
+  assert.equal(data(note.text).date, "2026-12-27T19:03:00+08:00");
+});

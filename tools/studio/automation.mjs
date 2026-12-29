@@ -1,6 +1,6 @@
 import { repository } from "./github.mjs";
 import { list } from "./media.mjs";
-import { origin } from "./writing.mjs";
+import { brief, origin } from "./writing.mjs";
 import { notify, owner, botHealth } from "./telegram.mjs";
 import { weekly } from "./week.mjs";
 
@@ -74,6 +74,7 @@ export async function watch(env, entry) {
 }
 export async function deployments(env, connect = repository) {
   const queue = (await list(env.PRIVATE, "deploy/"))
+    .filter((file) => Number(file.customMetadata?.next || 0) <= Date.now())
     .sort((a, b) => a.uploaded - b.uploaded)
     .slice(0, 5);
   if (!queue.length) return;
@@ -122,6 +123,12 @@ export async function deployments(env, connect = repository) {
       sha: entry.sha,
     };
     await put(env, "health/publish", row);
+    if (status === "待核实" && age < 86400000) {
+      await env.PRIVATE.put(file.key, JSON.stringify(entry), {
+        customMetadata: { next: String(Date.now() + 3600000) },
+      });
+      continue;
+    }
     if (status === "进行中") continue;
     if (status === "异常") {
       if (state === "success") {
@@ -311,12 +318,84 @@ export async function job(env, key, name, fn) {
     throw Error(name + "未完成。");
   }
 }
+export async function weeklyDigest(env, scheduledTime = Date.now()) {
+  const end = new Date(scheduledTime + 28800000).toISOString().slice(0, 10);
+  const key = "digest/" + end;
+  if (await env.PRIVATE.head(key)) return { duplicate: true };
+  const b = await brief(env, { end, days: 7 });
+  const draft = await weekly(env, scheduledTime, b);
+  if (!(await owner(env))) return draft;
+  const ideas = (await list(env.PRIVATE, "idea/"))
+    .filter(
+      (file) =>
+        file.uploaded > scheduledTime - 7 * 86400000 &&
+        file.uploaded <= scheduledTime,
+    )
+    .sort((a, b) => b.uploaded - a.uploaded);
+  const clip = (text) => String(text).replace(/\s+/g, " ").trim().slice(0, 110);
+  const excerpts = await Promise.all(
+    ideas
+      .slice(0, 5)
+      .map(async (f) =>
+        clip((await (await env.PRIVATE.get(f.key))?.text()) || ""),
+      ),
+  );
+  const counts = new Map();
+  for (const row of b.items)
+    counts.set(row.kind, (counts.get(row.kind) || 0) + 1);
+  const lines = [
+    "本周手记 · " + b.start + " 至 " + end,
+    "共 " + b.total + " 条记录 · " + ideas.length + " 条灵感",
+    [...counts].map(([name, n]) => name + " " + n).join(" · "),
+    ...b.items.slice(0, 6).map((x) => x.date.slice(5) + "  " + clip(x.title)),
+  ];
+  if (ideas.length)
+    lines.push("", "灵感箱", ...excerpts.filter(Boolean).map((t) => "· " + t));
+  if (b.leads.length)
+    lines.push(
+      "",
+      "延伸阅读",
+      ...b.leads.slice(0, 3).map((x) => clip(x.publisher + " · " + x.title)),
+    );
+  if (b.items.length)
+    lines.push(
+      "",
+      "写作线索 · 关于「" +
+        clip(b.items[0].title) +
+        "」，你还记得哪个没写下来的细节？",
+    );
+  if (draft.id)
+    lines.push(
+      "",
+      draft.fallback ? "打开周记提纲" : "打开私密周记",
+      origin + "/#draft/" + draft.id,
+    );
+  lines.push("全部素材 · " + origin + "/#writing");
+  const claim = await env.PRIVATE.put(key, "pending", {
+    onlyIf: { etagDoesNotMatch: "*" },
+  });
+  if (!claim) return { duplicate: true };
+  try {
+    if (!(await notify(env, lines.join("\n")))) throw Error("Telegram 未连接");
+  } catch (error) {
+    await env.PRIVATE.delete(key);
+    throw error;
+  }
+  return draft;
+}
 export async function schedule(event, env, backup) {
   if (event.cron === "20 19 * * *")
     return job(env, "backup", "摄影与足迹备份", backup);
   if (event.cron === "0 13 * * SUN")
-    return job(env, "weekly", "周记草稿", weekly);
+    return job(env, "weekly", "周记与 Telegram 周报", () =>
+      weeklyDigest(env, event.scheduledTime),
+    );
   if (event.cron === "45 * * * *") {
+    if (new Date(event.scheduledTime).getUTCHours() === 19) {
+      for (const file of await list(env.PRIVATE, "versions/"))
+        if (Date.now() - file.uploaded.getTime() > 30 * 86400000)
+          await env.PRIVATE.delete(file.key);
+    }
     for (const f of await list(env.PRIVATE, "telegram/seen/"))
       if (Date.now() - f.uploaded.getTime() > 48 * 3600000)
         await env.PRIVATE.delete(f.key);

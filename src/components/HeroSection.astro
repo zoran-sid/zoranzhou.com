@@ -4,11 +4,12 @@ interface Props {
   intro: string;
 }
 const { headline, intro } = Astro.props;
+const headlineLang = /\p{Script=Han}/u.test(headline) ? "zh-CN" : "en";
 const introLang = /\p{Script=Han}/u.test(intro) ? "zh-CN" : "en";
 ---
 
 <section class="garden-hero page-container">
-  <h1 lang="en" data-hero-title aria-label={`Zoran ${headline}`}>
+  <h1 lang={headlineLang} data-hero-title aria-label={`Zoran ${headline}`}>
     <span class="hero-name-stage" aria-hidden="true">
       {
         "Zoran"

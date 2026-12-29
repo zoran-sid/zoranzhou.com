@@ -1,5 +1,5 @@
 if (
-  /^#(writing|automation|history|ticket|track\/new|draft\/[a-f0-9-]{36})$/.test(
+  /^#(writing|automation|history|ticket|track\/new|(?:draft|resume)\/[a-f0-9-]{36})$/.test(
     location.hash,
   )
 ) {

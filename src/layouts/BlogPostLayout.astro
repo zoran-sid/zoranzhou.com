@@ -493,9 +493,42 @@ const toc = tocItems.map((h) => {
     if (toc) toc.classList.add("toc-enhanced");
     headings.forEach((heading) => observer.observe(heading));
   </script>
+  <script>
+    document.querySelectorAll<HTMLElement>(".article-prose pre > code").forEach(code => {
+      const pre = code.parentElement!;
+      const frame = document.createElement("div");
+      frame.className = "code-frame";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.textContent = "Copy";
+      copy.setAttribute("aria-live","polite");
+      copy.onclick = async () => {
+        const lines = Array.from(code.querySelectorAll("[data-line]"));
+        const text = lines.length ? lines.map(line => line.textContent).join("\n") : code.textContent || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          copy.textContent = "Copied";
+        } catch {
+          window.getSelection()?.selectAllChildren(code);
+          copy.textContent = document.documentElement.lang.startsWith("zh") ? "请手动复制" : "Select & copy";
+        }
+        setTimeout(() => copy.textContent = "Copy", 2000);
+      };
+      pre.before(frame);
+      frame.append(pre,copy);
+    });
+  </script>
 </BaseLayout>
 
 <style is:global>
+  .article-prose .code-frame {position: relative; min-width:0; margin-block:1.4em}
+  .article-prose .code-frame pre {margin:0}
+  .article-prose .code-frame button {
+    position:absolute; top:.15rem; right:.32rem; padding:.32rem .5rem;
+    background:transparent; color:inherit; font: 500 12px/1.4 system-ui;
+    opacity:.78; cursor:pointer; border:0;
+  }
+  .article-prose .code-frame button:hover {opacity:1;text-decoration:underline}
   .article-shell.article-shell--itinerary {
     max-width: 1440px;
     width: calc(100% - 64px);

@@ -321,7 +321,7 @@ test("deployment checks stay quiet on missing results, successes, and a single f
   for (state of [undefined, "skipped", "cancelled", "success"]) {
     await watch(env, entry);
     await deployments(env, connect);
-    assert.equal(await env.PRIVATE.get("deploy/demo"), undefined);
+    assert.equal(!!(await env.PRIVATE.get("deploy/demo")), state === undefined);
   }
   await watch(env, { ...entry, href: "https://zoranzhou.com/zh-CN/" });
   await deployments(env, connect);
@@ -335,4 +335,65 @@ test("deployment checks stay quiet on missing results, successes, and a single f
   await report(env, "pages", "主站部署", "异常", "failure");
   assert.equal(messages.length, 1);
   assert.match(messages[0], /主站部署异常/);
+});
+test("scheduled digest includes recent ideas once, outside the AI input", async (t) => {
+  const { weeklyDigest } = await import("./automation.mjs");
+  const env = studio(),
+    messages = [];
+  await env.PRIVATE.put("telegram/owner", JSON.stringify({ chat: 123 }));
+  await env.PRIVATE.put("idea/a", "雨天的天桥");
+  const time = Date.now(),
+    date = new Date(time + 28800000).toISOString().slice(0, 10);
+  env.INDEX = {
+    get: async () => ({
+      entries: [{ title: "读书", kind: "随记", date, lang: "zh-CN" }],
+      links: [],
+    }),
+  };
+  let prompt = "";
+  env.AI.run = async (_, input) => {
+    prompt = JSON.stringify(input);
+    return { response: "看了一本书。" };
+  };
+  t.mock.method(globalThis, "fetch", async (_, options) => {
+    messages.push(JSON.parse(options.body).text);
+    return Response.json({ ok: true });
+  });
+  await weeklyDigest(env, time);
+  await weeklyDigest(env, time);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /雨天的天桥/);
+  assert.match(messages[0], /#draft/);
+  assert.doesNotMatch(prompt, /雨天的天桥/);
+});
+
+test("a previous writing version restores to an independent draft", async () => {
+  const env = studio(),
+    sid = crypto.randomUUID(),
+    origin = "https://admin.zoranzhou.com";
+  await env.PRIVATE.put("session/" + sid, String(Date.now() + 60000));
+  const api = async (op, data) =>
+    (
+      await worker.fetch(
+        new Request(origin + "/api/" + op, {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "X-Studio": "1",
+            Cookie: "__Host-login=" + sid,
+          },
+          body: JSON.stringify(data),
+        }),
+        env,
+      )
+    ).json();
+  const id = crypto.randomUUID(),
+    draft = { id, kind: "blog", title: "第一稿", body: "初稿" };
+  const { etag } = await api("save", { draft });
+  await api("save", { draft: { ...draft, body: "新版" }, etag });
+  const [previous] = await api("versions", { id });
+  const copy = await api("restoreVersion", { id, slot: previous.slot });
+  assert.notEqual(copy.id, id);
+  assert.equal((await api("draft", copy)).draft.body, "初稿");
+  assert.equal((await api("draft", { id })).draft.body, "新版");
 });

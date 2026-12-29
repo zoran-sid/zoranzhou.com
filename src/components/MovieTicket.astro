@@ -169,7 +169,7 @@ const shortDate = zh
             <div class="cinema__frame">
               <div class="cinema__strip">
                 <img
-                  src={film.poster}
+                  data-src={film.poster}
                   alt=""
                   data-film-poster
                   decoding="async"
@@ -362,5 +362,10 @@ const shortDate = zh
   import { initMovieTicket } from "../lib/movie-ticket-client";
   document
     .querySelectorAll<HTMLElement>(".movie-ticket")
-    .forEach(initMovieTicket);
+    .forEach((ticket) => {
+      initMovieTicket(ticket);
+      const image = ticket.querySelector<HTMLImageElement>("[data-film-poster]");
+      if (!ticket.closest("[data-ticket-item]") && image?.dataset.src)
+        image.src = image.dataset.src;
+    });
 </script>

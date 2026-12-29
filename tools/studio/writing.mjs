@@ -19,7 +19,20 @@ const idOf = (id) => {
 export async function saveDraft(vault, draft, etag) {
   const data = JSON.stringify(draft);
   check(data.length <= 300000, "草稿过长。");
-  const ok = await vault.put("draft/" + idOf(draft.id), data, {
+  const key = "draft/" + idOf(draft.id);
+  if (etag && [...kinds, "note"].includes(draft.kind)) {
+    const previous = await vault.get(key);
+    if (previous?.etag === etag) {
+      const original = await previous.text();
+      if (original !== data) {
+        const slot = Math.floor(Date.now() / 600000);
+        await vault.put("versions/" + draft.id + "/" + slot, original, {
+          onlyIf: { etagDoesNotMatch: "*" },
+        });
+      }
+    }
+  }
+  const ok = await vault.put(key, data, {
     onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" },
     customMetadata: {
       title: (draft.title || draft.row?.name || "未命名草稿").slice(0, 100),

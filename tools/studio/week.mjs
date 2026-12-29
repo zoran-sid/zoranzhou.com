@@ -2,7 +2,7 @@ import { brief, saveDraft, voice } from "./writing.mjs";
 import { generate } from "./ticket.mjs";
 
 const iso = (ms) => new Date(ms + 28800000).toISOString().slice(0, 10);
-export async function weekly(env, now = Date.now()) {
+export async function weekly(env, now = Date.now(), material) {
   const end = iso(now),
     key = "week/" + end;
   const prior = await (await env.PRIVATE.get(key))?.json();
@@ -10,7 +10,7 @@ export async function weekly(env, now = Date.now()) {
     return (await env.PRIVATE.head("draft/" + prior.id))
       ? prior
       : { finished: true };
-  const b = await brief(env, { end, days: 7 });
+  const b = material ?? (await brief(env, { end, days: 7 }));
   if (!b.items.length) return { empty: true };
   const rows = b.items
     .filter((x) => x.kind !== "周记")

@@ -1,3 +1,4 @@
+import { slug as slugify } from "github-slugger";
 import { publicTicket } from "./ticket.mjs";
 import { parse, stringify } from "yaml";
 import { readFile, commit } from "./github.mjs";
@@ -10,7 +11,10 @@ const settings = "src/data/studio.json",
   shelf = "src/content/media.md";
 export const article =
   /^src\/content\/(?:blog|essays|research)\/[^/\\.][^/\\?#]*\.md$/u;
-const genres = ["blog", "weekly", "travel"];
+const editable = (path) =>
+  article.test(path) ||
+  /^src\/content\/blog\/notes\/note-[a-f0-9-]{36}\.md$/.test(path);
+const genres = ["note", "blog", "weekly", "travel"];
 const bookStatus = ["read", "reading", "want-to-read", "on-hold", "dropped"];
 function unpack(text) {
   const m = text
@@ -51,27 +55,28 @@ export async function loadContent(git, d) {
   if (!path) {
     const { tree } = await git("/git/trees/main?recursive=1");
     return tree
-      .filter((v) => v.type === "blob" && article.test(v.path))
+      .filter((v) => v.type === "blob" && editable(v.path))
       .map((v) => v.path);
   }
-  check(article.test(path));
+  check(editable(path));
   const { sha, text } = await readFile(git, path);
   const { data, body } = unpack(text);
   check(
-    !data.draft &&
-      (!data.publication || data.publication === "approved") &&
-      data.format !== "note",
+    !data.draft && (!data.publication || data.publication === "approved"),
     "仅编辑已发布的普通文章。",
   );
   return {
     kind:
-      data.format === "travel"
-        ? "travel"
-        : data.tags?.includes("周记")
-          ? "weekly"
-          : "blog",
+      data.format === "note"
+        ? "note"
+        : data.format === "travel"
+          ? "travel"
+          : data.tags?.includes("周记")
+            ? "weekly"
+            : "blog",
     path,
     sha,
+    clock: data.format === "note" ? String(data.date).slice(11, 16) : undefined,
     body,
     title: data.title,
     lang: data.lang || "zh-CN",
@@ -99,7 +104,12 @@ export function prepare(d, old) {
   if (d.kind === "settings") {
     const copy = JSON.parse(old);
     for (const lang of ["zh-CN", "en"])
-      for (const key of ["home", "about", "now"])
+      for (const key of [
+        "home",
+        "about",
+        "now",
+        ...(d.copy[lang].headline === undefined ? [] : ["headline"]),
+      ])
         copy[lang][key] = field(d.copy[lang][key], 1000, true);
     return {
       path: settings,
@@ -158,13 +168,18 @@ export function prepare(d, old) {
     };
   }
   check(genres.includes(d.kind));
-  const path = d.path || "src/content/blog/" + d.slug + ".md";
-  check(article.test(path));
+  const path =
+    d.path ||
+    (d.kind === "note"
+      ? "src/content/blog/notes/note-" + d.id + ".md"
+      : "src/content/blog/" + d.slug + ".md");
+  check(editable(path));
   const data = old
     ? unpack(old).data
     : {
         slug: d.slug,
-        format: d.kind === "travel" ? "travel" : "essay",
+        format:
+          d.kind === "note" ? "note" : d.kind === "travel" ? "travel" : "essay",
         lang: d.lang,
         author: "Zoran",
         maturity: "growing",
@@ -188,15 +203,25 @@ export function prepare(d, old) {
     );
   else {
     check(
-      !data.draft &&
-        (!data.publication || data.publication === "approved") &&
-        data.format !== "note",
+      !data.draft && (!data.publication || data.publication === "approved"),
     );
     data.updated = new Date(Date.now() + 28800000).toISOString().slice(0, 10);
   }
   data.title = field(d.title, 140, true);
   data.description = field(d.description || "", 500);
+  check(
+    data.lang === undefined ? d.lang === "zh-CN" : data.lang === d.lang,
+    "语言与原文不一致。",
+  );
+  check(!data.slug || data.slug === d.slug, "网址与原文不一致。");
+  const originalDate = String(data.date);
   data.date = date(d.date);
+  if (data.format === "note") {
+    check(/^([01]\d|2[0-3]):[0-5]\d$/.test(d.clock), "请填写随记时间。");
+    data.date = originalDate.startsWith(d.date + "T" + d.clock)
+      ? originalDate
+      : d.date + "T" + d.clock + ":00+08:00";
+  }
   data.tags = [
     ...new Set(
       field(d.tags || "", 500)
@@ -231,6 +256,105 @@ export function prepare(d, old) {
     message: (old ? "修订" : "发布") + "《" + data.title + "》",
   };
 }
+function checkMarkdown(body) {
+  let fence;
+  const plain = [];
+  for (const line of body.split(/\r?\n/)) {
+    if (fence) {
+      if (fence.test(line)) fence = null;
+      continue;
+    }
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (marker)
+      fence = new RegExp(
+        "^ {0,3}" + marker[1][0] + "{" + marker[1].length + ",}\\s*$",
+      );
+    else plain.push(line);
+  }
+  check(!fence, "代码块缺少结束标记。");
+  const text = plain.join("\n").replace(/`[^`\n]+`/g, "");
+  check(!/!\[[^\]]*\]\(\s*(?:\)|$)/m.test(text), "图片缺少地址。");
+  check(!/^(?:<<<<<<< |>>>>>>> )/m.test(text), "正文里还有未处理的合并标记。");
+  return text;
+}
+
+// Reuse metadata only while both the file name and Git blob are unchanged.
+export async function cataloguePosts(env, git, files) {
+  if (!files) {
+    const { tree, truncated } = await git("/git/trees/main?recursive=1");
+    check(!truncated, "文章目录不完整，请稍后再试。");
+    files = tree;
+  }
+  const posts = files.filter(
+    (x) =>
+      x.type === "blob" &&
+      /^src\/content\/(?:blog|essays|research)\/.+\.mdx?$/.test(x.path),
+  );
+  const cache =
+    (await env.INDEX?.get("studio/routes-v1", "json").catch(() => null)) || {};
+  const items = [];
+  let updated = false;
+  for (let i = 0; i < posts.length; i += 4) {
+    const batch = await Promise.all(
+      posts.slice(i, i + 4).map(async ({ path, sha }) => {
+        if (sha && cache[path]?.sha === sha) return cache[path];
+        const file = await readFile(git, path);
+        const { data, body } = unpack(file.text);
+        const slug =
+          data.slug ||
+          path
+            .split("/")
+            .slice(3)
+            .join("/")
+            .replace(/\.mdx?$/, "")
+            .split("/")
+            .map((x) => slugify(x))
+            .join("/")
+            .replace(/\/index$/, "");
+        updated = true;
+        return {
+          path,
+          sha: file.sha,
+          slug,
+          title: data.title,
+          lang: data.lang || "zh-CN",
+          date: String(data.date).slice(0, 10),
+          editable:
+            editable(path) &&
+            !data.draft &&
+            (!data.publication || data.publication === "approved"),
+          empty: !body.trim(),
+          translationKey: data.translationKey,
+        };
+      }),
+    );
+    items.push(...batch);
+  }
+  if (updated)
+    await env.INDEX?.put(
+      "studio/routes-v1",
+      JSON.stringify(Object.fromEntries(items.map((x) => [x.path, x]))),
+      { expirationTtl: 604800 },
+    ).catch(() => {});
+  return items;
+}
+async function checkAddress(env, git, tree, d) {
+  const conflict = "这个网址已使用，请修改网址末尾。";
+  check(
+    !tree.some((x) => x.path === "src/content/blog/" + d.slug + ".md"),
+    conflict,
+  );
+  const posts = await cataloguePosts(env, git, tree);
+  check(
+    !posts.some(
+      (x) =>
+        x.path.startsWith("src/content/blog/") &&
+        x.lang === d.lang &&
+        x.slug === d.slug,
+    ),
+    conflict,
+  );
+}
 export async function publish(env, git, d) {
   const path =
     d.kind === "settings"
@@ -240,7 +364,7 @@ export async function publish(env, git, d) {
         : d.path;
   let old;
   if (path) {
-    check(path === settings || path === shelf || article.test(path));
+    check(path === settings || path === shelf || editable(path));
     old = await readFile(git, path);
     check(
       d.sha === old.sha,
@@ -249,28 +373,39 @@ export async function publish(env, git, d) {
   } else check(!d.sha);
   const result = prepare(d, old?.text);
   check(!path || result.path === path);
-  if (!old && d.kind !== "ticket") {
-    const existing = await loadContent(git, {});
-    check(
-      !existing.some(
-        (p) =>
-          p
-            .split("/")
-            .pop()
-            .replace(/\.md$/, "")
-            .toLowerCase()
-            .replaceAll(" ", "-")
-            .replaceAll(".", "") === d.slug,
-      ),
-      "这个网址已使用，请修改网址末尾。",
-    );
+  if (genres.includes(d.kind)) {
+    const plain = checkMarkdown(d.body);
+    const local = [...plain.matchAll(/!\[[^\]]*\]\(\s*\/?([^\s)]+)\s*\)/g)]
+      .map((m) => m[1])
+      .filter(
+        (path) => !path.startsWith("https://") && !path.startsWith("asset/"),
+      );
+    if (!old || local.length) {
+      const { tree, truncated } = await git("/git/trees/main?recursive=1");
+      check(!truncated, "仓库目录不完整，请稍后重试。");
+      for (const path of local) {
+        const file = "public/" + decodeURIComponent(path.split(/[?#]/)[0]);
+        check(
+          tree.some((x) => x.path === file && x.type === "blob"),
+          "找不到站内配图 " + file,
+        );
+      }
+      if (!old) await checkAddress(env, git, tree, d);
+    }
   }
   const images = d.kind === "ticket" ? [] : assetIds(d.body || "");
   check(images.length <= 24, "每篇最多 24 张上传配图。");
+  const uploads = [];
   for (const id of images) {
     check(uid.test(id));
-    const image = await env.PRIVATE.get("assets/" + id);
+    const image = await (env.PRIVATE.head
+      ? env.PRIVATE.head("assets/" + id)
+      : env.PRIVATE.get("assets/" + id));
     check(image, "找不到草稿配图，请重新选择。");
+    uploads.push(id);
+  }
+  for (const id of uploads) {
+    const image = await env.PRIVATE.get("assets/" + id);
     await env.MEDIA.put("studio/v1/" + id + ".jpg", image.body, {
       httpMetadata: { contentType: "image/jpeg" },
     });
@@ -289,7 +424,7 @@ export async function publish(env, git, d) {
     (d.kind === "ticket"
       ? "tickets/" + d.id + "/"
       : d.kind === "settings"
-        ? "now/"
+        ? ""
         : d.kind === "books"
           ? "library/"
           : d.kind === "games"
@@ -304,7 +439,7 @@ export async function undo(git, entry) {
   const { path, sha } = entry;
   check(
     [settings, shelf].includes(path) ||
-      article.test(path) ||
+      editable(path) ||
       /^src\/content\/tickets\/ticket-[0-9a-f-]{36}\.md$/.test(path),
   );
   const current = await readFile(git, path);
