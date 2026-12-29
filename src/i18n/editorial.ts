@@ -1,6 +1,6 @@
 import studio from "../data/studio.json";
 import type { Locale } from "./utils";
-const headline = "Makes Visual essays on technology and everyday life.";
+const headline = "makes visual essays on technology and everyday life.";
 const zh = {
   identity: "网络与安全工程师 · 个人手记",
   headline,
