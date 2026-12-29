@@ -1,18 +1,14 @@
 ---
-import type { Locale } from "../i18n/utils";
 interface Props {
-  locale: Locale;
   headline: string;
   intro: string;
 }
-const { locale, headline, intro } = Astro.props;
-const school =
-  locale === "zh-CN" ? "香港教育大学" : "Education University of Hong Kong";
-const schoolIndex = intro.indexOf(school);
+const { headline, intro } = Astro.props;
+const introLang = /\p{Script=Han}/u.test(intro) ? "zh-CN" : "en";
 ---
 
 <section class="garden-hero page-container">
-  <h1 data-hero-title aria-label={`Zoran ${headline.replace("\n", "")}`}>
+  <h1 lang="en" data-hero-title aria-label={`Zoran ${headline}`}>
     <span class="hero-name-stage" aria-hidden="true">
       {
         "Zoran"
@@ -23,16 +19,13 @@ const schoolIndex = intro.indexOf(school);
       <span class="hero-ball"></span>
     </span>{" "}{headline}
   </h1>
-  <p class="garden-deck" data-motion="cover" data-motion-delay="100">
-    {
-      schoolIndex < 0
-        ? intro
-        : [
-            intro.slice(0, schoolIndex),
-            <a href="https://www.eduhk.hk/">{school}</a>,
-            intro.slice(schoolIndex + school.length),
-          ]
-    }
+  <p
+    lang={introLang}
+    class="garden-deck"
+    data-motion="cover"
+    data-motion-delay="100"
+  >
+    {intro}
   </p>
 </section>
 <script>

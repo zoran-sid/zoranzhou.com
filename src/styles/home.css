@@ -13,12 +13,6 @@
   color: var(--cover-ink);
   text-wrap: balance;
 }
-.garden-hero h1:lang(zh-CN) {
-  font-size: clamp(1.625rem, 5.1vw, 4.5rem);
-  line-height: 1.32;
-  white-space: pre-line;
-  letter-spacing: 0;
-}
 .hero-name-stage {
   position: relative;
   display: inline-block;
@@ -38,15 +32,6 @@
   font: clamp(1rem, 1.7vw, 1.375rem)/1.7 var(--font-ui);
   white-space: pre-line;
   text-wrap: balance;
-}
-.garden-deck a {
-  color: var(--brand-magenta);
-  font-weight: 700;
-  text-decoration: none;
-}
-.garden-deck a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 .home-section {
   border-top: 1px solid var(--line);
@@ -170,9 +155,6 @@
 @media (max-width: 767px) {
   .garden-hero h1 {
     font-size: clamp(2rem, 8.8vw, 3.75rem);
-  }
-  .garden-hero h1:lang(zh-CN) {
-    font-size: clamp(1.4rem, 7.25vw, 3.125rem);
   }
   .home-columns {
     grid-template-columns: minmax(0, 1fr);
