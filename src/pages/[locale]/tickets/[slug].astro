@@ -24,7 +24,10 @@ const { ticket } = Astro.props;
 const { title, date, photos, location, lang: locale } = ticket.data;
 const poster =
   ticket.data.type === "movie" ? ticketFilm(title)?.poster : undefined;
+const posterFallback = photos.length === 0 ? poster : undefined;
+const gallery = posterFallback ? [posterFallback] : photos;
 const zh = locale === "zh-CN";
+const posterLabel = zh ? `《${title}》电影海报` : `${title} film poster`;
 const { Content } = await ticket.render();
 const note = linkedNote(ticket.data.note, await getCollection("blog"));
 const description = [title, displayTicketDate(date, locale), location]
@@ -48,22 +51,24 @@ const description = [title, displayTicketDate(date, locale), location]
           ticket={ticket}
           locale={locale}
           heading="h1"
-          poster={poster}
+          poster={posterFallback ? undefined : poster}
           detailed
         />
       </header>
       {
-        photos.length > 0 && (
+        gallery.length > 0 && (
           <div
             class="ticket-photos"
-            class:list={{ "ticket-photos--single": photos.length === 1 }}
+            class:list={{ "ticket-photos--single": gallery.length === 1 }}
           >
-            {photos.map((src, index) => (
+            {gallery.map((src, index) => (
               <figure>
                 <a
                   href={src}
                   aria-label={
-                    zh
+                    posterFallback
+                      ? posterLabel
+                      : zh
                       ? `查看${title}的照片 ${index + 1} 原图`
                       : `View full photo ${index + 1} of ${title}`
                   }
@@ -71,7 +76,9 @@ const description = [title, displayTicketDate(date, locale), location]
                   <img
                     src={src}
                     alt={
-                      zh
+                      posterFallback
+                        ? posterLabel
+                        : zh
                         ? `${title} · 照片 ${index + 1}`
                         : `${title} · photo ${index + 1}`
                     }
@@ -79,6 +86,9 @@ const description = [title, displayTicketDate(date, locale), location]
                     decoding="async"
                   />
                 </a>
+                {posterFallback && (
+                  <figcaption>{zh ? "电影海报" : "Film poster"}</figcaption>
+                )}
               </figure>
             ))}
           </div>

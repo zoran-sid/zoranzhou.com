@@ -9,6 +9,12 @@ import { filmIndex, filmTitles } from "./ticket-film";
 const findFilm = filmIndex(parseMediaList(source));
 const cache: Record<string, string> = covers;
 
+const filmAliases = new Map([
+  ["終極戰士：殺戮星球", "Predator: Badlands"],
+  ["碟中谍7：致命清算（上）", "碟中谍7：致命清算"],
+  ["Other Mommy 衣橱里的妈妈咪", "Other Mommy"],
+]);
+
 // Exact-title supplements for tickets outside the synced media shelf.
 const extraPosters = new Map([
   // https://www.imdb.com/title/tt16287604/
@@ -26,7 +32,7 @@ const extraPosters = new Map([
 ]);
 
 export function ticketFilm(title: string) {
-  const film = findFilm(title);
+  const film = findFilm(filmAliases.get(title) ?? title);
   const poster =
     (film?.poster && cache[film.poster]) ||
     cache[extraPosters.get(title) ?? ""];

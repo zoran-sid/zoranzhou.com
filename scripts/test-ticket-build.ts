@@ -236,6 +236,15 @@ try {
     ),
   );
   assert.ok(!latest.includes("ticket-film-heading"));
+  const posterFallback = html(`zh-CN/tickets/${cmsSlug}`);
+  assert.ok(!posterFallback.includes("ticket-film-heading"));
+  const posterGallery = posterFallback.match(
+    /<div class="[^"]*ticket-photos--single[^"]*">([\s\S]*?)<\/div>/,
+  )?.[1];
+  assert.ok(posterGallery);
+  assert.match(posterGallery, /src="\/media\/covers\/[a-f0-9]+\.webp"/);
+  assert.ok(posterGallery.includes('alt="《泥面人》电影海报"'));
+  assert.ok(posterGallery.includes("<figcaption>电影海报</figcaption>"));
   for (const page of [listing, html("zh-CN/life")]) {
     assert.ok(page.includes("data-ticket-toggle"));
     assert.ok(page.includes('aria-controls="ticket-grid"'));
