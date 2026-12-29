@@ -34,7 +34,7 @@ export function filmIndex(items: MediaListItem[]) {
   return (title: string) => films.get(titleKey(title)) ?? undefined;
 }
 
-export function filmTitles(film: MediaListItem) {
+export function filmTitles(film: Pick<MediaListItem, "name" | "nameEn">) {
   const primary = mediaTitle(film, "zh-CN");
   const english = mediaTitle(film, "en");
   // Reserve a row per glyph. Longer titles get the whole width under the filmstrip.

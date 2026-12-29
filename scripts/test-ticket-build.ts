@@ -225,7 +225,21 @@ try {
   assert.ok(card(prefix + "-latest").includes("ticket-pass"));
   assert.ok(!card(prefix + "-concert").includes("data-film-poster"));
   assert.ok(note.includes("data-film-poster"));
-  assert.ok(!html(`zh-CN/tickets/${prefix}-film`).includes("data-film-poster"));
+  const detail = html(`zh-CN/tickets/${prefix}-film`);
+  assert.ok(!detail.includes("data-film-poster"));
+  assert.ok(detail.includes("ticket-film-heading"));
+  assert.ok(
+    detail.includes(
+      card(prefix + "-film").match(
+        /src="\/media\/covers\/[a-f0-9]+\.webp"/,
+      )![0],
+    ),
+  );
+  assert.ok(!latest.includes("ticket-film-heading"));
+  for (const page of [listing, html("zh-CN/life")]) {
+    assert.ok(page.includes("data-ticket-toggle"));
+    assert.ok(page.includes('aria-controls="ticket-grid"'));
+  }
   assert.ok(
     latest.includes("ticket-face--full") &&
       !latest.includes('class="ticket-cover"'),

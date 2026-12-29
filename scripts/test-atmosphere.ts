@@ -27,7 +27,7 @@ const lightStyle = (dark: boolean) => {
   const block = atmosphereCss.match(
     dark
       ? /\[data-dark="true"\] \.atmosphere-lights \{([\s\S]*?)\n\}/
-      : /\.atmosphere-lights \{([\s\S]*?)\n\}/,
+      : /^\.atmosphere-lights \{([\s\S]*?)\n\}/m,
   )![1];
   return {
     color: block.match(/color: (#[\da-f]+)/)![1],
@@ -42,7 +42,7 @@ const luminance = (hex: string) => {
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 };
 
-test("browser backdrop fallbacks match the initial scroll colours before scripts load", () => {
+test("solid browser colours match the pre-paint theme and Lab retains its own gradient", () => {
   const bootstrap = readFileSync(
     new URL("../src/components/ThemeScript.astro", import.meta.url),
     "utf8",
@@ -50,14 +50,14 @@ test("browser backdrop fallbacks match the initial scroll colours before scripts
   for (const dark of [false, true]) {
     const prefix = dark ? "night" : "day";
     const theme = dark ? "dark" : "light";
-    const expected = atmosphereColor(0.14, dark);
+    const expected = dark ? "#191d21" : "#f6f5f1";
     assert.equal(
       atmosphereCss.match(new RegExp(`--browser-${prefix}: (#[\\da-f]+)`))![1],
       expected,
     );
     assert.equal(
       atmosphereCss.match(new RegExp(`--${prefix}-b: (#[\\da-f]+)`))![1],
-      expected,
+      atmosphereColor(0.14, dark),
     );
     assert.equal(
       bootstrap.match(new RegExp(`data-${theme}="([^"]+)"`))![1],
@@ -113,8 +113,9 @@ test("text retains AA contrast through scroll, including the brightest light poi
       ...["ink", "muted", "accent"].map((name) => token(dark, name)),
       ...sectionInks,
     ];
-    for (let i = 0; i <= 300; i++) {
-      const base = atmosphereColor(i / 300, dark);
+    for (let i = -1; i <= 300; i++) {
+      const base =
+        i < 0 ? (dark ? "#191d21" : "#f6f5f1") : atmosphereColor(i / 300, dark);
       const { color: point, opacity } = lightStyle(dark);
       // Halo (0.7) and core (0.5) overlap inside the field's opacity.
       const alpha =

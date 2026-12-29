@@ -2,7 +2,7 @@ import studio from "../data/studio.json";
 import type { Locale } from "./utils";
 const zh = {
   identity: "网络与安全工程师 · 个人手记",
-  headline: ["在系统中求解，", "在世界里观察。"],
+  headline: "写网络安全，\n也用相机记录香港街头。",
   intro: studio["zh-CN"].home,
   start: "从精选博文读起",
   about: "关于我",
@@ -83,7 +83,7 @@ const zh = {
 type EditorialCopy = { [K in keyof typeof zh]: (typeof zh)[K] };
 const en: EditorialCopy = {
   identity: "NETWORK & SECURITY · PERSONAL NOTES",
-  headline: ["Thinking in systems.", "Seeing the world."],
+  headline: "writes about network security and photographs the streets of Hong Kong.",
   intro: studio["en"].home,
   start: "Start with selected writing",
   about: "About",

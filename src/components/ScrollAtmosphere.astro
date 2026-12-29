@@ -30,7 +30,6 @@ const { dark = false } = Astro.props;
     scrollProgress,
     sectionProgress,
   } from "../lib/scroll-atmosphere";
-  import { syncBrowserTheme } from "../lib/theme";
 
   const layer = document.querySelector<HTMLElement>("[data-scroll-atmosphere]");
   if (layer) {
@@ -58,19 +57,15 @@ const { dark = false } = Astro.props;
 
     function paint() {
       const p = reduced.matches ? 0 : current * 0.72;
-      const mainSite = layer!.dataset.dark !== "true";
-      for (const dark of [false, true]) {
-        const prefix = dark ? "night" : "day";
+      if (layer!.dataset.dark === "true") {
         for (const [index, stop] of ["a", "b", "c"].entries()) {
-          const color = atmosphereColor(p + index * 0.14, dark);
-          layer!.style.setProperty(`--${prefix}-${stop}`, color);
-          if (mainSite && index === 1) {
-            root.style.setProperty(`--browser-${prefix}`, color);
-          }
+          layer!.style.setProperty(
+            `--night-${stop}`,
+            atmosphereColor(p + index * 0.14, true),
+          );
         }
+        layer!.style.setProperty("--tone-angle", `${130 + p * 75}deg`);
       }
-      if (mainSite) syncBrowserTheme();
-      layer!.style.setProperty("--tone-angle", `${130 + p * 75}deg`);
       layer!.style.setProperty("--spark-shift", `${(p * 20).toFixed(2)}px`);
     }
     function tick(time: number) {

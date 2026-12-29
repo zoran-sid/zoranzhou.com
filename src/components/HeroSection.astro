@@ -1,28 +1,39 @@
 ---
+import type { Locale } from "../i18n/utils";
 interface Props {
+  locale: Locale;
+  headline: string;
   intro: string;
 }
-const { intro } = Astro.props;
+const { locale, headline, intro } = Astro.props;
+const school =
+  locale === "zh-CN" ? "香港教育大学" : "Education University of Hong Kong";
+const schoolIndex = intro.indexOf(school);
 ---
 
 <section class="garden-hero page-container">
-  <div class="hero-name-stage">
-    <h1 data-hero-title aria-label="Zoran">
+  <h1 data-hero-title aria-label={`Zoran ${headline.replace("\n", "")}`}>
+    <span class="hero-name-stage" aria-hidden="true">
       {
-        "Zoran".split("").map((character, index) => (
-          <span
-            class:list={["hero-name-letter", `hero-letter-${index}`]}
-            aria-hidden="true"
-          >
-            {character === " " ? "\u00a0" : character}
-          </span>
-        ))
+        "Zoran"
+          .split("")
+          .map((character) => <span class="hero-name-letter">{character}</span>)
       }
-      <span class="hero-baseline" aria-hidden="true"></span>
-    </h1>
-    <span class="hero-ball" aria-hidden="true"></span>
-  </div>
-  <p class="garden-deck" data-motion="cover" data-motion-delay="100">{intro}</p>
+      <span class="hero-baseline"></span>
+      <span class="hero-ball"></span>
+    </span>{" "}{headline}
+  </h1>
+  <p class="garden-deck" data-motion="cover" data-motion-delay="100">
+    {
+      schoolIndex < 0
+        ? intro
+        : [
+            intro.slice(0, schoolIndex),
+            <a href="https://www.eduhk.hk/">{school}</a>,
+            intro.slice(schoolIndex + school.length),
+          ]
+    }
+  </p>
 </section>
 <script>
   import { nameBounceFrames } from "../lib/name-bounce";

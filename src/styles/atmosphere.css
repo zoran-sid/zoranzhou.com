@@ -1,6 +1,6 @@
-/* Continuous colour belongs to the page; reading ink remains stable. */
+/* The page and browser bars share one solid colour. */
 :root:not(.lab-document) {
-  --browser-day: #f0f2f9;
+  --browser-day: #f6f5f1;
   --browser-night: #191d21;
   --browser-surface: var(--browser-day);
   background-color: var(--browser-surface);
@@ -12,16 +12,17 @@
 .site-body .scroll-atmosphere {
   background-color: var(--browser-surface);
 }
-/* Safari extends solid fixed-layer colours into its bars. Blend both edges into
-   the same scroll-aware colour used by html/body, including during overscroll. */
-.site-body .atmosphere-sky {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 12%,
-    #000 88%,
-    transparent
-  );
+.site-body .atmosphere-day {
+  background: var(--browser-day);
+}
+.site-body .atmosphere-night {
+  background: var(--browser-night);
+}
+.site-body .atmosphere-dusk {
+  background: #ecd7cf;
+}
+:root:not(.dark) .site-body .atmosphere-lights {
+  display: none;
 }
 .site-body,
 .lab-body {

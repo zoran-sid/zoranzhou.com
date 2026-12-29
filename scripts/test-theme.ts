@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { atmosphereColor } from "../src/lib/scroll-atmosphere";
 
 const bootstrap = readFileSync(
   new URL("../src/components/ThemeScript.astro", import.meta.url),
@@ -270,23 +269,15 @@ test("invalid or blocked storage falls back to the system and retains this page'
   assert.equal(e.root.classList.contains("dark"), false);
 });
 
-test("browser colour follows scroll and switches to the current position's other palette", async (t) => {
+test("browser chrome keeps the solid theme colour regardless of scroll", async (t) => {
   const e = await setup(t);
-  for (const progress of [0, 0.5, 1]) {
-    const day = atmosphereColor(progress * 0.72 + 0.14, false);
-    const night = atmosphereColor(progress * 0.72 + 0.14, true);
-    e.root.style.setProperty("--browser-day", day);
-    e.root.style.setProperty("--browser-night", night);
-    e.theme.applyTheme("dark");
-    assert.equal(e.color.content, night);
-    assert.equal(e.scheme.content, "dark");
-    e.theme.applyTheme("light");
-    assert.equal(e.color.content, day);
-    assert.equal(e.scheme.content, "light");
+  for (const theme of ["dark", "light"] as const) {
+    e.theme.applyTheme(theme);
+    e.root.style.setProperty("--browser-day", "#faf1ed");
+    e.theme.syncBrowserTheme();
+    assert.equal(e.color.content, e.color.dataset[theme]);
+    assert.equal(e.scheme.content, theme);
   }
-  e.root.style.setProperty("--browser-day", "#faf1ed");
-  e.theme.syncBrowserTheme();
-  assert.equal(e.color.content, "#faf1ed");
 });
 
 test("system preference updates browser chrome until an explicit theme is chosen", async (t) => {

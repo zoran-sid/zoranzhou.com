@@ -10,12 +10,14 @@ interface Props {
   locale: Locale;
   heading?: "h1" | "h2" | "h3";
   detailed?: boolean;
+  poster?: string;
 }
 const {
   ticket,
   locale,
   heading: Heading = "h2",
   detailed = false,
+  poster,
 } = Astro.props;
 const { title, date, type, location, details, lang } = ticket.data;
 const fields = ticketFields(type, details, locale, !detailed);
@@ -33,14 +35,27 @@ const zh = locale === "zh-CN";
     <div class="ticket-face__category">
       <span>{ticketTypeLabels[locale][type]}</span><TicketIcon type={type} />
     </div>
-    <Heading lang={lang}>{title}</Heading>
-    {
-      location && (
-        <p class="ticket-face__location" lang={lang}>
-          {location}
-        </p>
-      )
-    }
+    <div class:list={{ "ticket-film-heading": poster }}>
+      <div>
+        <Heading lang={lang}>{title}</Heading>
+        {
+          location && (
+            <p class="ticket-face__location" lang={lang}>
+              {location}
+            </p>
+          )
+        }
+      </div>
+      {
+        poster && (
+          <img
+            src={poster}
+            alt={zh ? "《" + title + "》海报" : title + " poster"}
+            decoding="async"
+          />
+        )
+      }
+    </div>
     {
       journey && (
         <div

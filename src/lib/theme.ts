@@ -31,7 +31,7 @@ export function getSystemTheme(): Theme {
     : "light";
 }
 
-/** Keep browser chrome in step with the committed theme and scroll backdrop. */
+/** Keep browser chrome in step with the committed theme and its solid backdrop. */
 export function syncBrowserTheme(): void {
   const root = document.documentElement;
   const color = document.querySelector<HTMLMetaElement>(
@@ -41,9 +41,7 @@ export function syncBrowserTheme(): void {
   if (!color?.dataset.light) return;
   const dark = root.classList.contains("dark");
   const theme = dark ? "dark" : "light";
-  const backdrop =
-    root.style.getPropertyValue(`--browser-${dark ? "night" : "day"}`).trim() ||
-    color.dataset[theme];
+  const backdrop = color.dataset[theme];
   if (backdrop && color.content !== backdrop) color.content = backdrop;
   if (root.style.colorScheme !== theme) root.style.colorScheme = theme;
   const scheme = document.querySelector<HTMLMetaElement>(

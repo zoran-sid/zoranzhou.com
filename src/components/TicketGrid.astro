@@ -1,0 +1,35 @@
+---
+import type { CollectionEntry } from "astro:content";
+import type { Locale } from "../i18n/utils";
+import TicketCard from "./TicketCard.astro";
+interface Props {
+  tickets: CollectionEntry<"tickets">[];
+  locale: Locale;
+  heading?: "h2" | "h3";
+}
+const { tickets, locale, heading } = Astro.props;
+---
+
+<ul class="ticket-grid" id="ticket-grid" role="list">
+  {
+    tickets.map((ticket) => (
+      <li data-ticket-item={ticket.data.type}>
+        <TicketCard ticket={ticket} locale={locale} heading={heading} />
+      </li>
+    ))
+  }
+</ul>
+<button
+  class="ticket-text-link ticket-toggle"
+  type="button"
+  data-ticket-toggle
+  hidden
+  aria-expanded="false"
+  aria-controls="ticket-grid"
+>
+  {locale === "zh-CN" ? "显示更多" : "Show more"}
+</button>
+<script>
+  import { initTicketFilters } from "../lib/ticket-filter";
+  initTicketFilters();
+</script>

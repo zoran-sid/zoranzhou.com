@@ -1,7 +1,7 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import LifeNavigation from "../../../components/LifeNavigation.astro";
-import TicketCard from "../../../components/TicketCard.astro";
+import TicketGrid from "../../../components/TicketGrid.astro";
 import { locales, localizePath, type Locale } from "../../../i18n/utils";
 import { getTickets } from "../../../lib/tickets";
 import { ticketTypes, ticketTypeLabels } from "../../../lib/ticket-model";
@@ -73,13 +73,7 @@ const description = zh
               </p>
             </div>
           )}
-          <ul class="ticket-grid" role="list">
-            {tickets.map((ticket) => (
-              <li data-ticket-item={ticket.data.type}>
-                <TicketCard ticket={ticket} locale={locale} />
-              </li>
-            ))}
-          </ul>
+          <TicketGrid tickets={tickets} locale={locale} />
         </>
       ) : (
         <div class="ticket-empty">
@@ -104,8 +98,3 @@ const description = zh
     }
   </div>
 </BaseLayout>
-
-<script>
-  import { initTicketFilters } from "../../../lib/ticket-filter";
-  initTicketFilters();
-</script>

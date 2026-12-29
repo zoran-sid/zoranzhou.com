@@ -410,3 +410,30 @@
     max-height: 70vh;
   }
 }
+.ticket-film-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28%;
+  align-items: center;
+  gap: clamp(0.75rem, 3vw, 2rem);
+  margin-top: 1.25rem;
+}
+.ticket-film-heading h1 {
+  margin-top: 0;
+  font-size: clamp(1.45rem, 5vw, 3rem);
+  text-wrap: pretty;
+}
+.ticket-film-heading img {
+  width: 100%;
+  border-radius: 0.25rem;
+  box-shadow: 0 4px 12px #10162122;
+}
+.ticket-toggle:not([hidden]) {
+  display: flex;
+  margin: 1.5rem auto 0;
+  padding-inline: 1rem;
+  cursor: pointer;
+  color: var(--accent);
+}
+.ticket-toggle[hidden] {
+  display: none;
+}

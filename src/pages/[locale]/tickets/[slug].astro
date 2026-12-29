@@ -5,6 +5,7 @@ import LifeNavigation from "../../../components/LifeNavigation.astro";
 import TicketFace from "../../../components/TicketFace.astro";
 import Comments from "../../../components/Comments.astro";
 import { localizePath } from "../../../i18n/utils";
+import { ticketFilm } from "../../../lib/ticket-catalogue";
 import { getTickets } from "../../../lib/tickets";
 import { linkedNote, displayTicketDate } from "../../../lib/ticket-model";
 import { hasReadableBody } from "../../../lib/content-policy";
@@ -21,6 +22,8 @@ interface Props {
 }
 const { ticket } = Astro.props;
 const { title, date, photos, location, lang: locale } = ticket.data;
+const poster =
+  ticket.data.type === "movie" ? ticketFilm(title)?.poster : undefined;
 const zh = locale === "zh-CN";
 const { Content } = await ticket.render();
 const note = linkedNote(ticket.data.note, await getCollection("blog"));
@@ -29,7 +32,11 @@ const description = [title, displayTicketDate(date, locale), location]
   .join(" · ");
 ---
 
-<BaseLayout title={title} description={description} ogImage={photos[0]}>
+<BaseLayout
+  title={title}
+  description={description}
+  ogImage={photos[0] ?? poster}
+>
   <div class="page-container">
     <div class="ticket-detail-nav"><LifeNavigation /></div>
     <article class="ticket-detail">
@@ -37,7 +44,13 @@ const description = [title, displayTicketDate(date, locale), location]
         <a class="ticket-text-link" href={localizePath("/tickets", locale)}
           >{zh ? "所有票根" : "All tickets"}</a
         >
-        <TicketFace ticket={ticket} locale={locale} heading="h1" detailed />
+        <TicketFace
+          ticket={ticket}
+          locale={locale}
+          heading="h1"
+          poster={poster}
+          detailed
+        />
       </header>
       {
         photos.length > 0 && (

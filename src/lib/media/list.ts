@@ -53,7 +53,10 @@ export function mediaUrl(value: string | undefined): string | undefined {
   }
 }
 
-export function mediaTitle(item: MediaListItem, locale: string): string {
+export function mediaTitle(
+  item: Pick<MediaListItem, "name" | "nameEn">,
+  locale: string,
+): string {
   const parts = item.name.split(" / ");
   return locale === "en" ? item.nameEn || parts.at(-1)! : parts[0];
 }

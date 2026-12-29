@@ -2,17 +2,19 @@
 import type { Locale } from "../i18n/utils";
 import { localizePath } from "../i18n/utils";
 import { getTickets } from "../lib/tickets";
-import TicketCard from "./TicketCard.astro";
+import TicketGrid from "./TicketGrid.astro";
 import "../styles/tickets.css";
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
 const zh = locale === "zh-CN";
-const tickets = (await getTickets(locale)).slice(0, 3);
+const tickets = await getTickets(locale);
 ---
 
 <section
+  data-ticket-browser
+  data-locale={locale}
   class="ticket-shelf page-container"
   aria-labelledby="ticket-shelf-title"
 >
@@ -33,13 +35,7 @@ const tickets = (await getTickets(locale)).slice(0, 3);
   </header>
   {
     tickets.length > 0 ? (
-      <ul class="ticket-grid" role="list">
-        {tickets.map((ticket) => (
-          <li>
-            <TicketCard ticket={ticket} locale={locale} heading="h3" />
-          </li>
-        ))}
-      </ul>
+      <TicketGrid tickets={tickets} locale={locale} heading="h3" />
     ) : (
       <p class="ticket-empty-inline">
         {zh ? "第一张票根，还在整理中。" : "The first keepsake is on its way."}
