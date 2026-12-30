@@ -92,10 +92,10 @@ const copy =
 ---
 
 <BaseLayout title={t.photosPageTitle} description={t.photosPageDescription}>
+  <LifeNavigation />
   <div class="photo-page">
     <header class="photo-page__header">
       <div>
-        <LifeNavigation />
         <h1 class="photo-page__title">{t.photosPageTitle}</h1>
         <p class="photo-page__description">{t.photosPageDescription}</p>
       </div>
@@ -349,11 +349,11 @@ const copy =
   .photo-page {
     width: min(100%, 1920px);
     margin-inline: auto;
-    padding: clamp(1rem, 3vw, 3.5rem);
+    padding: 0 clamp(1rem, 3vw, 3.5rem) clamp(1rem, 3vw, 3.5rem);
   }
   .photo-page__header {
     position: relative;
-    padding: clamp(2.5rem, 7vw, 6.5rem) clamp(0.25rem, 2vw, 2rem)
+    padding: 0 clamp(0.25rem, 2vw, 2rem)
       clamp(2rem, 5vw, 4.5rem);
     border-bottom: 0;
   }

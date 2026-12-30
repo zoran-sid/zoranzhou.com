@@ -33,8 +33,8 @@ for (const { stay } of days.slice(0, -1))
 ---
 
 <BaseLayout title={title} description={description}>
+  <LifeNavigation />
   <div class="page-container travel">
-    <LifeNavigation />
     <h1>{title}</h1>
     {
       taiwan && (
@@ -124,7 +124,7 @@ for (const { stay } of days.slice(0, -1))
 <style>
   .travel {
     max-width: 46.75rem;
-    padding-block: clamp(2rem, 5vw, 4.5rem) 5rem;
+    padding-bottom: 5rem;
     font-size: clamp(1rem, 1.7vw, 1.0625rem);
     line-height: 1.85;
   }

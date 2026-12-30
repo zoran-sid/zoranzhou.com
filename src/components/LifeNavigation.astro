@@ -33,6 +33,17 @@ const links = [
     gap: 0.4rem 1.5rem;
     padding-block: 1rem;
   }
+  :global(.site-main) > .life-navigation {
+    width: min(100% - 2.5rem, 76rem);
+    margin-inline: auto;
+    justify-content: center;
+    padding-block: clamp(1rem, 3vw, 2.5rem) 1.5rem;
+  }
+  .life-navigation + :global(.blog-index),
+  .life-navigation + :global(.map-page),
+  .life-navigation + :global(div > .page-intro) {
+    padding-top: 0;
+  }
   .life-navigation a {
     display: inline-flex;
     align-items: center;

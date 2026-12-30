@@ -22,13 +22,13 @@ const description = zh
 ---
 
 <BaseLayout title={title} description={description}>
+  <LifeNavigation />
   <div
     class="page-container ticket-collection"
     data-ticket-browser
     data-locale={locale}
   >
     <header class="page-intro">
-      <LifeNavigation />
       <h1>{title}</h1>
       <p>{description}</p>
     </header>

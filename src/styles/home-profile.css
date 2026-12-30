@@ -195,8 +195,11 @@
   border-left: 2px solid var(--ink);
   padding-left: 1.15rem;
   font: 1rem/1.8 var(--font-ui);
-  max-width: 46rem;
-  text-wrap: pretty;
+  text-align: justify;
+  hyphens: auto;
+}
+.statement p {
+  text-wrap: wrap;
 }
 .statement p + p {
   margin-top: 0.78rem;
@@ -385,7 +388,6 @@
   .dossier {
     grid-template-columns: minmax(0, 1fr);
     gap: 2.15rem;
-    max-width: 44rem;
   }
   .identity {
     display: grid;
@@ -403,15 +405,57 @@
 @media (max-width: 620px) {
   .dossier {
     --mono: 0.69rem/1.5 var(--font-mono);
-    gap: 1.85rem;
+    gap: 0;
+  }
+  .profile-main {
+    display: contents;
+  }
+  .profile-main > .profile-bar {
+    order: -1;
+    margin-bottom: 1rem;
   }
   .identity {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
+    grid-template-columns: clamp(5.5rem, 26vw, 7rem) minmax(0, 1fr);
+    gap: 0 1rem;
+    align-items: stretch;
   }
   .portrait {
-    width: min(100%, 22rem);
-    margin: auto;
+    grid-row: 1 / 4;
+    align-self: center;
+    width: 100%;
+  }
+  .portrait .stamp,
+  .viewfinder span,
+  .identity dl > div:nth-child(-n + 3) dt {
+    display: none;
+  }
+  .portrait time {
+    inset: auto 0 0;
+    padding: 0.16rem 0;
+    text-align: center;
+    background: #101e37dc;
+    font-size: 0.62rem;
+    letter-spacing: 0;
+  }
+  .identity dl {
+    display: contents;
+  }
+  .identity dl > div:nth-child(-n + 3) {
+    grid-column: 2;
+    display: flex;
+  }
+  .identity dl > div:nth-child(-n + 3) dd {
+    width: 100%;
+    padding-block: 0.35rem;
+  }
+  .identity dl > div:first-child dd {
+    font-size: 1.22rem;
+    font-weight: 700;
+    padding-top: 0;
+  }
+  .identity dl > div:nth-child(n + 4) {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
   }
   .dossier dd,
   .dossier dd a {
@@ -428,10 +472,10 @@
     font-size: 1rem;
   }
   .activity-strip .pulse {
-    gap: 2px;
+    gap: min(0.4vw, 2px);
   }
   .statement {
-    padding-left: 0.9rem;
+    padding-left: 0.75rem;
     font-size: 0.975rem;
   }
   .dossier .pathway {

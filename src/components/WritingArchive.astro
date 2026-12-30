@@ -44,8 +44,8 @@ const pagers = [
 ---
 
 <BaseLayout title={title} description={description}>
+  {life && <LifeNavigation />}
   <div class="page-container blog-index" id="start">
-    {life && <LifeNavigation />}
     <header id={entries.length > half ? "more" : undefined}>
       <h1>{title}</h1>
       <a class="text-link" href={localizePath("/subscribe", locale)}
