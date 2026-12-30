@@ -84,25 +84,21 @@ const index = adjacent.findIndex(
 );
 const older = index >= 0 ? adjacent[index + 1] : undefined;
 const newer = index > 0 ? adjacent[index - 1] : undefined;
-const labels = {
-  blog: c.writing,
-  essays: c.writing,
-  research: c.writing,
-  projects: c.work,
-  photos: c.photos,
+const archive = entry.collection === "projects" || entry.collection === "photos"
+  ? entry.collection
+  : section;
+const archives = {
+  projects: { path: "/projects", label: c.work },
+  photos: { path: "/photos", label: c.photos },
+  travel: { path: "/travel", label: formatLabel(entry, locale) },
+  note: { path: "/blog/formats/note", label: formatLabel(entry, locale) },
+  life: { path: "/life", label: c.life },
+  library: { path: "/library", label: locale === "zh-CN" ? "书架" : "Library" },
+  writing: { path: "/blog", label: c.writing },
 };
-const collectionPath =
-  entry.collection === "projects"
-    ? "/projects"
-    : entry.collection === "photos"
-      ? "/photos"
-      : itinerary
-        ? "/travel"
-        : isNote
-          ? "/blog/formats/note"
-          : "/blog";
-const sectionLabel =
-  itinerary || isNote ? formatLabel(entry, locale) : labels[entry.collection];
+const { path: collectionPath, label: sectionLabel } = archives[archive];
+const life = archive === "life" || archive === "library";
+const prose = life || archive === "writing";
 const jsonld = {
   "@context": "https://schema.org",
   "@graph": [
@@ -151,18 +147,18 @@ const toc = tocItems.map((h) => {
   description={entry.data.description}
   ogImage={entry.data.cover?.src}
   article
-  navigationSection={itinerary ? "travel" : isNote ? "notes" : undefined}
+  navigationSection={itinerary ? "travel" : isNote ? "notes" : life ? "life" : undefined}
   jsonld={jsonld}
 >
   {Astro.slots.has("pre-content") && <slot name="pre-content" />}
   <div
     class:list={[
       "article-shell",
-      { "article-shell--blog": section === "writing" && collectionPath === "/blog" },
+      { "article-shell--blog": prose },
       { "article-shell--note": isNote, "article-shell--itinerary": itinerary },
     ]}
     data-reading-format={writingFormat(entry)}
-    data-reading-path={collectionPath === "/blog" &&
+    data-reading-path={prose &&
     isPublished(entry) &&
     hasReadableBody(entry)
       ? entryPath(entry)
@@ -315,7 +311,7 @@ const toc = tocItems.map((h) => {
                     ? "这篇手记还在整理中。先从其他文章开始吧。"
                     : "These notes are still being prepared. In the meantime, explore the other writing."}
                 </p>
-                <a href={localizePath("/blog", locale)}>{c.allWriting}</a>
+                <a href={localizePath(collectionPath, locale)}>{sectionLabel}</a>
               </>
             </div>
           )
@@ -392,14 +388,7 @@ const toc = tocItems.map((h) => {
         }
         <a class="text-link" href={localizePath(collectionPath, locale)}
           ><ArrowIcon direction="left" />
-          {
-            itinerary ||
-            isNote ||
-            entry.collection === "projects" ||
-            entry.collection === "photos"
-              ? sectionLabel
-              : c.backWriting
-          }</a
+          {archive === "writing" ? c.backWriting : sectionLabel}</a
         >
       </footer>
       {

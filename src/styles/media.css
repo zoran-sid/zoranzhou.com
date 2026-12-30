@@ -52,6 +52,9 @@
   object-fit: contain;
   object-position: bottom;
 }
+:is(.library-shelf, #shelf-books) .media-cover--book img {
+  object-position: left bottom;
+}
 .media-card h3 {
   font-size: 1rem;
   line-height: 1.55;
@@ -151,26 +154,14 @@
 .library-shelf .section-head p {
   max-width: 40rem;
 }
-.library-page .media-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 3rem 2.5rem;
-}
-.library-page .media-cover {
-  max-height: 21rem;
-}
 @media (max-width: 1023px) {
   .media-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2rem 1.5rem;
   }
-  .library-shelf .media-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 @media (max-width: 639px) {
-  .media-grid,
-  .library-shelf .media-grid,
-  .library-page .media-grid {
+  .media-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2rem 1.25rem;
   }
@@ -206,4 +197,49 @@
 
 .media-card[data-category="games"] .media-cover img {
   object-fit: contain;
+}
+
+/* Count cards only. Astro can insert an inline script between books. */
+.shelf-toggle {
+  display: none;
+}
+@media (min-width: 1024px) {
+  /* Balance the two rows while the collection grows beyond six books. */
+  .library-shelf:is([data-books="9"], [data-books="10"]) .media-grid,
+  #shelf-books:is([data-books="9"], [data-books="10"]) {
+    grid-template-columns: repeat(5, minmax(0, 13rem));
+    justify-content: space-between;
+  }
+  .library-shelf:is([data-books="7"], [data-books="8"]) .media-grid,
+  #shelf-books:is([data-books="7"], [data-books="8"]) {
+    grid-template-columns: repeat(4, minmax(0, 13.5rem));
+    justify-content: space-between;
+  }
+  #shelf-books:has(+ [aria-expanded="false"]:not([hidden]))
+    > article:nth-of-type(n + 13) {
+    display: none;
+  }
+  #shelf-books:has(article:nth-of-type(13)) + button:not([hidden]) {
+    display: block;
+  }
+}
+@media (max-width: 1023px) {
+  .library-shelf .media-grid > article:nth-of-type(n + 9),
+  #shelf-books:has(+ [aria-expanded="false"]:not([hidden]))
+    > article:nth-of-type(n + 9) {
+    display: none;
+  }
+  #shelf-books:has(article:nth-of-type(9)) + button:not([hidden]) {
+    display: block;
+  }
+}
+@media (max-width: 639px) {
+  .library-shelf .media-grid > article:nth-of-type(n + 5),
+  #shelf-books:has(+ [aria-expanded="false"]:not([hidden]))
+    > article:nth-of-type(n + 5) {
+    display: none;
+  }
+  #shelf-books:has(article:nth-of-type(5)) + button:not([hidden]) {
+    display: block;
+  }
 }

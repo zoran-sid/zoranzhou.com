@@ -14,18 +14,18 @@ const redirects = {
   "/zh-CN/about": "/zh-CN/now",
   "/en/about": "/en/now",
   ...Object.fromEntries(
-    ["zh-CN", "en"].flatMap((locale) =>
-      [
-        "essays",
+    ["zh-CN", "en"].flatMap((locale) => [
+      ["/" + locale + "/essays", "/" + locale + "/library"],
+      ["/" + locale + "/blog/topics/life", "/" + locale + "/life"],
+      ["/" + locale + "/blog/formats/essay", "/" + locale + "/life"],
+      ...[
         "research",
         "blog/formats/guide",
         "blog/formats/research",
-        "blog/formats/essay",
         "blog/topics/technology",
         "blog/topics/research",
-        "blog/topics/life",
       ].map((path) => ["/" + locale + "/" + path, "/" + locale + "/blog"]),
-    ),
+    ]),
   ),
 };
 

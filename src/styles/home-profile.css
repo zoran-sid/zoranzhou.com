@@ -1,0 +1,480 @@
+.dossier {
+  --mono: 0.76rem/1.5 var(--font-mono);
+  --rule: color-mix(in srgb, var(--ink) 28%, transparent);
+  --focus: #e3f866;
+  --tile: #203453;
+  display: grid;
+  grid-template-columns: minmax(0, 30.5%) minmax(0, 1fr);
+  align-items: start;
+  column-gap: clamp(2rem, 4vw, 3.75rem);
+  padding-top: clamp(1.25rem, 2.3vw, 2.125rem);
+  font: 1rem/1.7 var(--font-ui);
+  position: relative;
+  margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
+}
+.dark .dossier {
+  --tile: #162947;
+  --focus: #e3f866;
+}
+.dossier :is(dl, dt, dd, p, h2, h3, fieldset) {
+  margin: 0;
+}
+.dossier a {
+  color: inherit;
+}
+.dossier a:hover {
+  color: var(--garden-green);
+}
+.portrait {
+  position: relative;
+  isolation: isolate;
+  background: #34425a;
+  aspect-ratio: 1;
+  overflow: hidden;
+  color: #fff;
+  font: var(--mono);
+  letter-spacing: 0.09em;
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1) contrast(1.2);
+  mix-blend-mode: luminosity;
+  opacity: 0.88;
+}
+.portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(transparent 0 2px, #0e192420 2px 3px),
+    linear-gradient(transparent 72%, #0e192496);
+}
+.portrait .stamp,
+.portrait time {
+  position: absolute;
+  bottom: 3.5%;
+  z-index: 1;
+  font-size: clamp(0.66rem, 0.92vw, 0.83rem);
+  letter-spacing: 0.07em;
+}
+.stamp {
+  left: 4%;
+}
+.portrait time {
+  right: 4%;
+}
+.viewfinder {
+  position: absolute;
+  z-index: 1;
+  left: 47%;
+  top: 25%;
+  width: 39%;
+  height: 43%;
+  color: var(--focus);
+  border: 1px solid color-mix(in srgb, currentColor 48%, transparent);
+  --corner: linear-gradient(currentColor, currentColor);
+  background:
+    var(--corner) left top,
+    var(--corner) right top,
+    var(--corner) left bottom,
+    var(--corner) right bottom;
+  background-size: 12% 2px;
+  background-repeat: no-repeat;
+}
+.viewfinder::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  background-size: 2px 11%;
+}
+.viewfinder span {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: -1px;
+  font: 600 0.72rem/1.45 var(--font-mono);
+  letter-spacing: 0.09em;
+  padding: 0 0.35em;
+  background: var(--focus);
+  color: #121e2f;
+}
+.dossier dl {
+  margin-top: 1.05rem;
+}
+.dossier dl > div {
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  gap: 1rem;
+}
+.dossier dt,
+.dossier dd {
+  display: flex;
+  align-items: center;
+  padding: 0.52rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.dossier dt,
+.profile-bar,
+.activity-strip,
+.step label span,
+.step-detail span {
+  color: var(--muted);
+  font: var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dossier dd {
+  font: 0.91rem/1.55 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.dossier dd a {
+  max-width: 100%;
+  font-size: 0.875rem;
+}
+.dossier dd .weather {
+  flex-wrap: wrap;
+  color: inherit;
+}
+.dossier dd i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--garden-green);
+  margin-right: 0.6rem;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--garden-green) 12%, transparent);
+}
+.profile-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 0 0.48rem;
+  border-bottom: 1px solid var(--rule);
+  gap: 0.5rem;
+}
+.profile-bar :is(h2, h3) {
+  font: 600 0.85rem/1.5 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.profile-bar h2 {
+  font-size: 1.12rem;
+}
+.profile-bar h2 span {
+  color: var(--garden-green);
+}
+.profile-bar a {
+  letter-spacing: 0.04em;
+}
+.dossier .activity-strip {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0 1.15rem;
+  color: var(--muted);
+}
+.pulse {
+  height: 1.6rem;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1;
+  color: var(--ink);
+}
+.pulse i {
+  flex: 1;
+  background: currentColor;
+  min-height: 4px;
+}
+.activity-strip:hover .pulse {
+  color: var(--garden-green);
+}
+.statement {
+  border-left: 2px solid var(--ink);
+  padding-left: 1.15rem;
+  font: 1rem/1.8 var(--font-ui);
+  max-width: 46rem;
+  text-wrap: pretty;
+}
+.statement p + p {
+  margin-top: 0.78rem;
+}
+.statement a {
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 0.23em;
+}
+.profile-main section {
+  margin-top: 2.1rem;
+}
+.dossier .pathway {
+  border: none;
+  min-width: 0;
+  padding: 1rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  gap: 1rem;
+  position: relative;
+}
+.step {
+  display: contents;
+}
+.step input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.step label {
+  display: grid;
+  gap: 0.32rem;
+  cursor: pointer;
+  grid-row: 1;
+}
+.step label span {
+  font-size: 0.705rem;
+  letter-spacing: 0.04em;
+}
+.step strong {
+  display: flex;
+  align-items: center;
+  position: relative;
+  padding: 0.48rem 0.58rem;
+  border: 1px solid var(--rule);
+  font: 500 0.9rem/1.4 var(--font-ui);
+  background: var(--surface-soft);
+}
+.step:not(:last-child) strong::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: calc(1rem + 2px);
+  border-top: 1px solid var(--muted);
+}
+.step label:hover strong {
+  border-color: var(--ink);
+}
+.step input:focus-visible + label strong {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.step input:checked + label strong {
+  background: var(--tile);
+  color: white;
+  border-color: var(--tile);
+}
+.step input:checked + label strong::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--focus);
+}
+.step-detail {
+  display: none;
+}
+.step input:checked ~ .step-detail {
+  grid-column: 1/-1;
+  grid-row: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  font-size: 0.91rem;
+  line-height: 1.65;
+}
+.step-detail span {
+  flex: none;
+  letter-spacing: 0.025em;
+  text-transform: none;
+}
+.channels > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.95rem;
+}
+.channels > div a {
+  display: grid;
+  gap: 0.2rem;
+  border: 1px solid var(--line);
+  padding: 0.7rem 0.8rem;
+  background: var(--surface-soft);
+  position: relative;
+}
+.channels > div a:hover {
+  border-color: var(--garden-green);
+}
+.channels > div a::after {
+  content: "↗";
+  position: absolute;
+  top: 0.58rem;
+  right: 0.65rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.network {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.network svg,
+.insta {
+  width: 1rem;
+  height: 1rem;
+  display: block;
+}
+.insta {
+  border: 1.5px solid currentColor;
+  border-radius: 30%;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.insta::after {
+  content: "";
+  width: 58%;
+  height: 58%;
+  border-radius: 50%;
+  border: 1.5px solid;
+}
+.insta::before {
+  content: "";
+  position: absolute;
+  right: 12%;
+  top: 12%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.handle {
+  font: 0.72rem/1.6 var(--font-mono);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .dossier {
+    column-gap: 2rem;
+  }
+  .channels > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dossier .pathway {
+    column-gap: 0.625rem;
+  }
+  .step strong {
+    font-size: 0.82rem;
+    padding: 0.45rem 0.25rem;
+    justify-content: center;
+  }
+  .step:not(:last-child) strong::after {
+    width: calc(0.625rem + 2px);
+  }
+  .dossier dl > div {
+    gap: 0.65rem;
+  }
+}
+@media (max-width: 940px) {
+  .dossier {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.15rem;
+    max-width: 44rem;
+  }
+  .identity {
+    display: grid;
+    grid-template-columns: 37% minmax(0, 1fr);
+    align-items: center;
+    gap: 1.5rem;
+  }
+  .dossier dl {
+    margin-top: 0;
+  }
+  .profile-main section {
+    margin-top: 1.85rem;
+  }
+}
+@media (max-width: 620px) {
+  .dossier {
+    --mono: 0.69rem/1.5 var(--font-mono);
+    gap: 1.85rem;
+  }
+  .identity {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .portrait {
+    width: min(100%, 22rem);
+    margin: auto;
+  }
+  .dossier dd,
+  .dossier dd a {
+    font-size: 0.91rem;
+  }
+  .dossier dt,
+  .dossier dd {
+    padding: 0.48rem 0;
+  }
+  .dossier dl > div {
+    gap: 1rem;
+  }
+  .profile-bar h2 {
+    font-size: 1rem;
+  }
+  .activity-strip .pulse {
+    gap: 2px;
+  }
+  .statement {
+    padding-left: 0.9rem;
+    font-size: 0.975rem;
+  }
+  .dossier .pathway {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .step label {
+    grid-row: auto;
+    grid-template-columns: 5.5rem 1fr;
+    align-items: center;
+    gap: 1rem;
+  }
+  .step strong {
+    justify-content: start;
+    font-size: 0.9rem;
+    padding: 0.42rem 0.75rem;
+  }
+  .step:not(:last-child) strong::after {
+    left: 1.1rem;
+    top: 100%;
+    height: calc(0.6rem + 2px);
+    border-top: none;
+    border-left: 1px solid var(--muted);
+  }
+  .step input:checked ~ .step-detail {
+    grid-row: auto;
+    order: 1;
+    display: grid;
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+  }
+  .channels > div a {
+    padding: 0.6rem;
+  }
+  .handle {
+    font-size: 0.66rem;
+  }
+}
+@media (max-width: 360px) {
+  .channels > div a::after {
+    display: none;
+  }
+  .step label {
+    grid-template-columns: 4.5rem 1fr;
+  }
+}

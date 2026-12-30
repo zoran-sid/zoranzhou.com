@@ -6,7 +6,7 @@ export interface PageLinks {
   next?: string;
 }
 // Title-only blog pages fit more entries than the full notes timeline.
-export const ARTICLE_PAGE_SIZE = 50;
+export const ARTICLE_PAGE_SIZE = 20;
 export function paginateEntries<T>(entries: T[], base: string, size = 10) {
   const last = Math.max(1, Math.ceil(entries.length / size));
   return Array.from({ length: last }, (_, index) => ({

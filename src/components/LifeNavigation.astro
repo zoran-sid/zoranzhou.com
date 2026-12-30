@@ -4,13 +4,12 @@ const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const zh = locale === "zh-CN";
 const current = Astro.url.pathname.split("/").filter(Boolean)[1];
 const links = [
-  { key: "life", label: zh ? "生活记录" : "Life" },
+  { key: "life", label: "Posts" },
   { key: "travel", label: zh ? "旅行攻略" : "Travel guides" },
-  { key: "tickets", label: zh ? "票根" : "Ticket Box" },
+  { key: "tickets", label: zh ? "票据" : "Tickets" },
   { key: "photos", label: zh ? "摄影" : "Photographs" },
   { key: "map", label: zh ? "足迹" : "Journeys" },
   { key: "library", label: zh ? "书架" : "Library" },
-  { key: "media", label: zh ? "书影音与游戏" : "Books, films & games" },
 ];
 ---
 
@@ -30,6 +29,7 @@ const links = [
   .life-navigation {
     display: flex;
     flex-wrap: wrap;
+    max-width: 100%;
     gap: 0.4rem 1.5rem;
     padding-block: 1rem;
   }
@@ -45,5 +45,16 @@ const links = [
     color: var(--ink);
     text-decoration: underline;
     text-underline-offset: 0.4em;
+  }
+  @media (max-width: 640px) {
+    .life-navigation {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0 1rem;
+    }
+    .life-navigation a {
+      justify-content: center;
+      text-align: center;
+    }
   }
 </style>

@@ -71,57 +71,24 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 0.23em;
 }
-.selected-story,
 .field-journal__entry {
   position: relative;
 }
-.selected-story h3 a::after,
 .field-journal__entry h4 a::after {
   content: "";
   position: absolute;
   inset: 0;
 }
-.selected-story__meta,
 .field-journal__entry time,
 .field-journal__photograph figcaption span {
   color: var(--muted);
   font: 0.875rem/1.6 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
-.selected-story__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25em 0.95em;
-  margin-bottom: 0.4em;
-}
 .field-journal .field-journal__label {
   color: var(--garden-green);
   font: 500 0.875rem/1.6 var(--font-ui);
   letter-spacing: 0.025em;
-}
-.selected-story h3 {
-  max-width: 16em;
-}
-.selected-story--lead {
-  grid-row: span 2;
-}
-.selected-story--lead h3 {
-  max-width: 13em;
-  font-size: clamp(1.625rem, 3.6vw, 2.4375rem);
-  line-height: 1.36;
-  letter-spacing: -0.017em;
-}
-.selected-story--lead p {
-  margin: 0.7em 0 0;
-  max-width: 24em;
-  color: var(--muted);
-  font-size: clamp(1rem, 1.66vw, 1.0625rem);
-  line-height: 1.75;
-}
-.selected-story:nth-child(3) {
-  margin-top: clamp(1rem, 2vw, 1.25rem);
-  border-top: 1px solid var(--line);
-  padding-top: clamp(1rem, 2vw, 1.25rem);
 }
 .field-journal__photograph {
   margin: 0;
@@ -160,48 +127,6 @@
     grid-template-columns: minmax(0, 1fr);
     row-gap: 1.25rem;
   }
-  .selected-story h3 {
-    max-width: 100%;
-    text-wrap: pretty;
-  }
-  .selected-story--lead {
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--line);
-    grid-row: auto;
-  }
-  .selected-story--lead h3 {
-    font-size: clamp(1.5rem, 5.5vw, 1.9375rem);
-  }
-  .selected-story--lead p {
-    max-width: 32em;
-  }
-  .selected-story:nth-child(3) {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-}
-@media (min-width: 540px) and (max-width: 767px) {
-  .selected-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .selected-story--lead {
-    grid-column: 1/-1;
-  }
-}
-.garden-empty {
-  font-size: 1rem;
-  max-width: 60rem;
-}
-.garden-empty a {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-}
-.garden-projects {
-  padding-block: 2rem;
-}
-.garden-projects .section-head {
-  margin-bottom: 1rem;
 }
 .home-activities {
   display: grid;
@@ -307,8 +232,7 @@
   color: var(--ink);
 }
 #recent-title,
-.library-shelf .section-head h2,
-.garden-projects .section-head h2 {
+.library-shelf .section-head h2 {
   font-family: var(--font-title);
   font-weight: 400;
   font-style: normal;
@@ -396,18 +320,12 @@
   }
 }
 
-/* Keep the Life archive's original spacing. */
-#selected,
-#whoami,
+#pattern,
 #whoami ~ :is(.library-shelf, .home-activities) {
   padding-block: clamp(1.75rem, 3.6vw, 3rem);
 }
-#selected .home-heading,
-#whoami .home-heading,
 #whoami ~ .library-shelf .section-head {
   margin-bottom: clamp(1rem, 2.1vw, 1.6rem);
-}
-#whoami ~ .library-shelf .section-head {
   flex-flow: row wrap;
   align-items: baseline;
 }

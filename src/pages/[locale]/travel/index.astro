@@ -1,7 +1,8 @@
 ---
+import LifeNavigation from "../../../components/LifeNavigation.astro";
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import ArrowIcon from "../../../components/ArrowIcon.astro";
-import { locales, localizePath, type Locale } from "../../../i18n/utils";
+import { locales, type Locale } from "../../../i18n/utils";
 import { writingFormat, writingFormatLabel } from "../../../lib/content-policy";
 import { getWriting, entryPath } from "../../../lib/writing";
 import { taiwanActual } from "../../../data/taiwan-actual-trip";
@@ -33,11 +34,7 @@ for (const { stay } of days.slice(0, -1))
 
 <BaseLayout title={title} description={description}>
   <div class="page-container travel">
-    <nav aria-label={zh ? "当前位置" : "Breadcrumb"}>
-      <a href={localizePath("/life", locale)}>{zh ? "生活" : "Life"}</a>
-      <span aria-hidden="true">/</span>
-      {title}
-    </nav>
+    <LifeNavigation />
     <h1>{title}</h1>
     {
       taiwan && (
@@ -131,14 +128,10 @@ for (const { stay } of days.slice(0, -1))
     font-size: clamp(1rem, 1.7vw, 1.0625rem);
     line-height: 1.85;
   }
-  .travel nav,
   .destination span,
   .day summary span {
     color: var(--muted);
     font: 0.875rem/1.6 var(--font-ui);
-  }
-  nav span {
-    margin-inline: 0.85em;
   }
   h1 {
     margin: 0.3em 0 0;

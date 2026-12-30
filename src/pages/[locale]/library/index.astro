@@ -3,7 +3,9 @@ import BaseLayout from "../../../layouts/BaseLayout.astro";
 import LifeNavigation from "../../../components/LifeNavigation.astro";
 import MediaCard from "../../../components/media/MediaCard.astro";
 import mediaSource from "../../../content/media.md?raw";
-import { parseMediaList } from "../../../lib/media/list";
+import { getWriting, entryPath } from "../../../lib/writing";
+import { writingSection } from "../../../lib/content-policy";
+import { parseMediaList, mediaTitle } from "../../../lib/media/list";
 import { locales, type Locale } from "../../../i18n/utils";
 import "../../../styles/media.css";
 export async function getStaticPaths() {
@@ -13,6 +15,17 @@ const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const zh = locale === "zh-CN";
 const books = parseMediaList(mediaSource).filter(
   (item) => item.category === "books",
+);
+const reviews = (await getWriting(locale)).filter(
+  (entry) => writingSection(entry) === "library",
+);
+const reviewLinks = new Map(
+  reviews.map((entry) => [
+    entry.data.title
+      .replace(/^《(.+)》书评$/, "$1")
+      .replace(/^Book Review of /i, ""),
+    entryPath(entry),
+  ]),
 );
 const title = zh ? "书架" : "Library";
 const description = zh
@@ -25,9 +38,26 @@ const description = zh
     <header class="page-intro">
       <LifeNavigation /><h1>{title}</h1><p>{description}</p>
     </header>
-    <div class="media-grid">
-      {books.map((item) => <MediaCard item={item} locale={locale} />)}
+    <div class="media-grid" id="shelf-books" data-books={books.length}>
+      {
+        books.map((item) => (
+          <MediaCard
+            item={item}
+            locale={locale}
+            review={reviewLinks.get(mediaTitle(item, locale))}
+          />
+        ))
+      }
     </div>
+    <button
+      hidden
+      class="shelf-toggle"
+      aria-controls="shelf-books"
+      aria-expanded="false"
+    >
+      <span>{zh ? "展开全部书籍" : "Show all books"}</span>
+      <span>{zh ? "收起书籍" : "Show fewer books"}</span>
+    </button>
     {
       books.length === 0 && (
         <p class="media-empty">
@@ -35,5 +65,50 @@ const description = zh
         </p>
       )
     }
+    {
+      reviews.length > 0 && (
+        <section class="reviews" id="reviews">
+          <h2>{zh ? "书评" : "Book reviews"}</h2>
+          <ul class="blog-titles" role="list">
+            {reviews.map((entry) => (
+              <li>
+                <a href={entryPath(entry)}>{entry.data.title}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
   </div>
 </BaseLayout>
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>(".shelf-toggle");
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.onclick = () => {
+      const open = toggle.getAttribute("aria-expanded") === "true";
+      toggle.setAttribute("aria-expanded", String(!open));
+      if (open) toggle.scrollIntoView({ block: "nearest" });
+    };
+  }
+</script>
+<style>
+  .reviews {
+    max-width: 48rem;
+    margin: 4rem auto 0;
+  }
+  .reviews h2 {
+    font: 400 2rem var(--font-title);
+    margin-bottom: 1rem;
+  }
+  .shelf-toggle {
+    cursor: pointer;
+    color: var(--accent);
+    padding: 0.75rem 1rem;
+    margin: 1.5rem auto 0;
+  }
+  [aria-expanded="true"] span:first-child,
+  [aria-expanded="false"] span:last-child {
+    display: none;
+  }
+</style>

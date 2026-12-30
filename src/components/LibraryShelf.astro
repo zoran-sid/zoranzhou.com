@@ -12,7 +12,7 @@ const { locale } = Astro.props;
 const zh = locale === "zh-CN";
 const books = parseMediaList(mediaSource)
   .filter((item) => item.category === "books")
-  .slice(0, 6);
+  .slice(0, 12);
 ---
 
 {
@@ -20,6 +20,7 @@ const books = parseMediaList(mediaSource)
     <section
       class="editorial-section page-container library-shelf"
       id="library"
+      data-books={books.length}
       aria-labelledby="library-heading"
     >
       <header class="section-head">

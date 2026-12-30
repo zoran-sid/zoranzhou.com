@@ -6,6 +6,8 @@ export const profile = {
     intro: studio["zh-CN"].about,
     education: [
       {
+        shortTitle: "香港教育大学",
+        start: "2026.09",
         date: "2026.09 — 2027.07",
         title: "香港教育大学",
         body: "应用数据科学理学硕士 · 全日制在读",
@@ -13,24 +15,32 @@ export const profile = {
     ],
     experience: [
       {
+        shortTitle: "安全运营",
+        start: "2026.01",
         date: "2026.01 — 2026.08",
         title: "信息安全运营工程师",
         place: "汽车制造企业",
         body: "负责终端安全运营与服务器安全支持，协调生产、IT 与维护团队推进安全升级。参与跨国团队的日常沟通和安全审计支持，兼顾安全要求与生产连续性。",
       },
       {
+        shortTitle: "渗透测试",
+        start: "2025.06",
         date: "2025.06 — 2025.08",
         title: "渗透测试工程师",
         place: "通讯/互联网",
         body: "开展 Web 平台安全评估和手工测试，检查认证流程与业务逻辑，向开发团队提供修复建议并跟进复测。",
       },
       {
+        shortTitle: "安全服务",
+        start: "2023.06",
         date: "2023.06 — 2023.09",
         title: "网络安全服务工程师 · 实习",
         place: "网络安全服务企业",
         body: "参与安全评估、应急响应与防护保障，跟进终端漏洞修复和系统加固，与项目团队协作完成整改。",
       },
       {
+        shortTitle: "网络运维",
+        start: "2022.12",
         date: "2022.12 — 2023.05",
         title: "网络运维工程师",
         place: "能源行业企业",
@@ -60,6 +70,8 @@ export const profile = {
     intro: studio["en"].about,
     education: [
       {
+        shortTitle: "EdUHK",
+        start: "Sep 2026",
         date: "Sep 2026 — 2027 (expected)",
         title: "The Education University of Hong Kong",
         body: "MSc in Applied Data Science · Full-time student",
@@ -67,24 +79,32 @@ export const profile = {
     ],
     experience: [
       {
+        shortTitle: "Security ops",
+        start: "Jan 2026",
         date: "Jan — Aug 2026",
         title: "Information Security Operations Engineer",
         place: "Automotive manufacturing",
         body: "Managed endpoint security and supported server protection. Coordinated security upgrades with production, IT and maintenance teams, worked with international colleagues and supported security audits while maintaining production continuity.",
       },
       {
+        shortTitle: "Pen testing",
+        start: "Jun 2025",
         date: "Jun — Aug 2025",
         title: "Penetration Testing Engineer",
         place: "Technology training",
         body: "Assessed web platforms through manual testing and reviews of authentication and business logic. Provided remediation guidance and worked with developers to verify fixes.",
       },
       {
+        shortTitle: "Security",
+        start: "Jun 2023",
         date: "Jun — Sep 2023",
         title: "Cybersecurity Service Engineer · Intern",
         place: "Cybersecurity services",
         body: "Contributed to security assessments, incident response and protective operations. Followed through on endpoint vulnerability remediation and system hardening with project teams.",
       },
       {
+        shortTitle: "Networks",
+        start: "Dec 2022",
         date: "Dec 2022 — May 2023",
         title: "Network Operations Engineer",
         place: "Energy sector",

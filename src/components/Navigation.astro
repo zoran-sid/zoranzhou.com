@@ -5,7 +5,7 @@ import SearchModal from "./SearchModal.astro";
 import { localizePath, LANG_COOKIE, type Locale } from "../i18n/utils";
 interface Props {
   alternateHref: string;
-  navigationSection?: "travel" | "notes";
+  navigationSection?: "travel" | "notes" | "life";
 }
 const { alternateHref } = Astro.props;
 const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
@@ -28,7 +28,7 @@ const items: Destination[] = [
     key: "writing",
     label: zh ? "博客" : "Blog",
     href: "/blog",
-    description: zh ? "从最近写的读起" : "Latest posts first",
+    description: zh ? "技术实践与安全研究" : "Technical writing and security research",
   },
   {
     key: "notes",
@@ -41,8 +41,8 @@ const items: Destination[] = [
     label: zh ? "生活" : "Life",
     href: "/life",
     description: zh
-      ? "摄影、书架、观影、足迹与票根"
-      : "Photographs, books, films, journeys and tickets",
+      ? "随笔、游记、摄影、足迹和书架"
+      : "Posts, journeys, photographs and books",
   },
   {
     key: "now",

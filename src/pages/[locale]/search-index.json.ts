@@ -51,7 +51,9 @@ export async function GET(context: { currentLocale?: string }) {
       description: entry.data.description ?? "",
       tags: entry.data.tags,
       collection: entry.collection === "routes" ? "map" : entry.collection,
-      section: entry.collection === "blog" ? writingSection(entry) : undefined,
+      section: ["blog", "essays", "research"].includes(entry.collection)
+        ? writingSection(entry)
+        : undefined,
       slug: entry.slug,
       url: localizePath(
         `/${entry.collection === "routes" ? "map" : entry.collection}/${entry.slug}`,

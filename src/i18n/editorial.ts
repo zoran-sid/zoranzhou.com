@@ -34,7 +34,7 @@ const zh = {
   technology: "技术",
   researchFilter: "研究",
   essays: "生活与阅读",
-  writingDeck: "Zoran 写的周记和文章，按发布时间从新到旧排列。",
+  writingDeck: "网络安全、软件开发与数据科学的研究和实践。",
   lifeTitle: "生活，慢慢记录",
   lifeDeck: "阅读给我另一种视角，摄影留住片刻，行走把它们连接起来。",
   aboutTitle: "关于 Zoran",
@@ -115,7 +115,7 @@ const en: EditorialCopy = {
   technology: "Engineering",
   researchFilter: "Research",
   essays: "Life & reading",
-  writingDeck: "Posts by Zoran Zhou, newest first.",
+  writingDeck: "Notes on cybersecurity, software development and data science.",
   lifeTitle: "Life, as it happens",
   lifeDeck:
     "Books offer another perspective. Photographs keep a moment. Walking connects them.",

@@ -245,10 +245,9 @@ try {
   assert.match(posterGallery, /src="\/media\/covers\/[a-f0-9]+\.webp"/);
   assert.ok(posterGallery.includes('alt="《泥面人》电影海报"'));
   assert.ok(posterGallery.includes("<figcaption>电影海报</figcaption>"));
-  for (const page of [listing, html("zh-CN/life")]) {
-    assert.ok(page.includes("data-ticket-toggle"));
-    assert.ok(page.includes('aria-controls="ticket-grid"'));
-  }
+  assert.ok(listing.includes("data-ticket-toggle"));
+  assert.ok(listing.includes('aria-controls="ticket-grid"'));
+  assert.ok(!html("zh-CN/life").includes("data-ticket-toggle"));
   assert.ok(
     latest.includes("ticket-face--full") &&
       !latest.includes('class="ticket-cover"'),

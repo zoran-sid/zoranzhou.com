@@ -1,0 +1,10 @@
+---
+import WritingArchive from "../../../components/WritingArchive.astro";
+import { archivePaths } from "../../../lib/writing";
+
+export function getStaticPaths() {
+  return archivePaths("life");
+}
+---
+
+<WritingArchive {...Astro.props} />

@@ -1,23 +1,11 @@
 ---
-import ArrowIcon from "../../components/ArrowIcon.astro";
-import SectionAtmosphere from "../../components/SectionAtmosphere.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import HeroSection from "../../components/HeroSection.astro";
 import LibraryShelf from "../../components/LibraryShelf.astro";
 import HomeActivities from "../../components/HomeActivities.astro";
 import HomeProfile from "../../components/HomeProfile.astro";
-import { getCollection } from "astro:content";
-import {
-  getWriting,
-  entryPath,
-  highlight,
-  shortDate,
-} from "../../lib/writing";
-import { homeStories, loadCounts, type Story } from "../../lib/featured";
-import {
-  isPublished,
-  isArticle,
-} from "../../lib/content-policy";
+import HomePattern from "../../components/HomePattern.astro";
+import LatestPosts from "../../components/LatestPosts.astro";
 import { editorial } from "../../i18n/editorial";
 import { locales, localizePath, type Locale } from "../../i18n/utils";
 import "../../styles/home.css";
@@ -26,28 +14,7 @@ export async function getStaticPaths() {
 }
 const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const c = editorial(locale);
-const writing = await getWriting(locale);
-const stories: Story[] = writing
-  .filter(isArticle)
-  .map((entry) => {
-    const { title, summary } = highlight(entry);
-    return {
-      title,
-      summary: summary || entry.data.description || "",
-      path: entryPath(entry),
-      date: entry.data.date.toISOString(),
-      displayDate: shortDate(entry.data.date),
-    };
-  });
-const counts =
-  process.env.CF_PAGES_BRANCH === "main"
-    ? await loadCounts(stories, locale, 6000).catch(() => ({}))
-    : {};
-const { selected } = homeStories(stories, counts);
 const intro = c.intro.replace("\n", locale === "zh-CN" ? "" : " ");
-const projects = (await getCollection("projects"))
-  .filter((entry) => isPublished(entry) && entry.data.lang === locale)
-  .slice(0, 2);
 const jsonld = {
   "@context": "https://schema.org",
   "@type": "WebSite",
@@ -61,99 +28,9 @@ const jsonld = {
 
 <BaseLayout description={intro} jsonld={jsonld}>
   <HeroSection intro={c.intro} headline={c.headline} />
-  <section
-    class="page-container home-section"
-    id="selected"
-    data-stories={JSON.stringify(stories)}
-    data-locale={locale}
-    aria-labelledby="selected-title"
-  >
-    <header class="home-heading">
-      <h2 id="selected-title">{c.selected}</h2>
-      <a class="text-link" href={localizePath("/blog", locale)}
-        >{c.allWriting}<ArrowIcon direction="right" /></a
-      >
-    </header>
-    <div class="home-columns selected-grid" data-motion="writing">
-      {
-        selected.map(({ path, title, summary, date, displayDate }, index) => {
-          return (
-            <article
-              class:list={[
-                "selected-story",
-                { "selected-story--lead": index === 0 },
-              ]}
-            >
-              <div class="selected-story__meta">
-                <time datetime={date}>{displayDate}</time>
-              </div>
-              <h3>
-                <a href={path}>{title}</a>
-              </h3>
-              {index === 0 && summary && <p>{summary}</p>}
-            </article>
-          );
-        })
-      }
-    </div>
-  </section>
-  {
-    projects.length > 0 && (
-      <section
-        class="editorial-section page-container garden-projects scene-section"
-        aria-labelledby="projects-heading"
-      >
-        <SectionAtmosphere kind="orbit" />
-        <header class="section-head">
-          <>
-            <div>
-              <>
-                <h2 id="projects-heading">
-                  {locale === "zh-CN" ? "实践中的想法" : "Ideas in practice"}
-                </h2>
-                <p>
-                  {locale === "zh-CN"
-                    ? "从学习记录，到可以回看的实践过程。"
-                    : "From learning notes to a record of how things are built."}
-                </p>
-              </>
-            </div>
-            <a class="text-link" href={localizePath("/projects", locale)}>
-              {locale === "zh-CN" ? "全部项目" : "All projects"}
-            </a>
-          </>
-        </header>
-        {projects.length ? (
-          projects.map((entry) => (
-            <article>
-              <>
-                <h3>
-                  <a href={entryPath(entry)}>{entry.data.title}</a>
-                </h3>
-                <p>{entry.data.description}</p>
-              </>
-            </article>
-          ))
-        ) : (
-          <p class="garden-empty">
-            {locale === "zh-CN"
-              ? "目前的实践记录在 Web3 Lab，正在从 TypeScript 基础开始积累。"
-              : "Current practice lives in Web3 Lab, beginning with TypeScript fundamentals."}{" "}
-            <a href={localizePath("/lab", locale)}>Web3 Lab</a>
-          </p>
-        )}
-      </section>
-    )
-  }
   <HomeProfile locale={locale} />
+  <LatestPosts locale={locale} />
+  <HomePattern locale={locale} />
   <LibraryShelf locale={locale} />
   <HomeActivities locale={locale} />
-  <script>
-    import { refreshHome } from "../../lib/home-stories";
-    const root = document.querySelector<HTMLElement>("#selected[data-stories]");
-    if (root && location.hostname === "zoranzhou.com") {
-      // Leave the pre-rendered selections intact on timeouts and offline visits.
-      void refreshHome(root).catch(() => {});
-    }
-  </script>
 </BaseLayout>

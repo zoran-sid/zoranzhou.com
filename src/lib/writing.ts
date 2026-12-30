@@ -1,7 +1,8 @@
 import { getCollection } from "astro:content";
-import type { Locale } from "../i18n/utils";
-import { hasReadableBody, isPublished } from "./content-policy";
+import { locales, type Locale } from "../i18n/utils";
+import { hasReadableBody, isPublished, writingSection } from "./content-policy";
 import type { WritingEntry } from "./writing-entry";
+import { ARTICLE_PAGE_SIZE, paginateEntries } from "./pagination";
 export { entryPath, type WritingEntry } from "./writing-entry";
 export async function getWriting(locale?: Locale): Promise<WritingEntry[]> {
   const collections = await Promise.all([
@@ -18,6 +19,22 @@ export async function getWriting(locale?: Locale): Promise<WritingEntry[]> {
         (!locale || entry.data.lang === locale),
     )
     .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+}
+export async function archivePaths(archive: "blog" | "life") {
+  const section = archive === "blog" ? "writing" : "life";
+  const entries = (await getWriting()).filter(
+    (entry) => writingSection(entry) === section,
+  );
+  return locales.flatMap((locale) =>
+    paginateEntries(
+      entries.filter((entry) => entry.data.lang === locale),
+      "/" + archive,
+      ARTICLE_PAGE_SIZE,
+    ).map(({ param, ...props }) => ({
+      params: { locale, page: param },
+      props: { ...props, archive },
+    })),
+  );
 }
 export function displayDate(date: Date, locale: Locale): string {
   return date.toLocaleDateString(locale === "zh-CN" ? "zh-CN" : "en-GB", {

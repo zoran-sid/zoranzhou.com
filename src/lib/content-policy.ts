@@ -23,10 +23,17 @@ export type WritingFormat = (typeof WRITING_FORMATS)[number];
 // Daily notes and travel itineraries have their own reading order and indexes.
 export function writingSection(entry: ContentRecord) {
   const format = entry.data.format;
-  return format === "note" || format === "travel" ? format : "writing";
+  if (format === "note" || format === "travel") return format;
+  if (
+    entry.data.tags?.some((tag) =>
+      /^(reading review|book review|书评)$/i.test(tag),
+    )
+  )
+    return "library";
+  return writingCategory(entry) === "life" ? "life" : "writing";
 }
 export function isArticle(entry: ContentRecord) {
-  return writingSection(entry) === "writing";
+  return !["note", "travel"].includes(writingSection(entry));
 }
 
 export function isPublicData(data: ContentRecord["data"]): boolean {
@@ -65,6 +72,7 @@ export function writingCategory(entry: ContentRecord): WritingCategory {
   // Migrated research articles declare themselves through their existing categories.
   if (
     entry.collection === "research" ||
+    entry.data.format === "research" ||
     entry.data.categories?.some((category) =>
       /^(安全研究|security research)$/i.test(category),
     )
@@ -74,7 +82,9 @@ export function writingCategory(entry: ContentRecord): WritingCategory {
     entry.collection === "essays" ||
     entry.data.format === "travel" ||
     entry.data.tags?.some((tag) =>
-      /^(life|travel|reading review|生活|旅行|书评)$/i.test(tag),
+      /^(life|travel|reading review|book review|weekly|生活|旅行|书评|周记|个人成长|游记)$/i.test(
+        tag,
+      ),
     )
   )
     return "life";

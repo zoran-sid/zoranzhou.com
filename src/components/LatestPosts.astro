@@ -1,0 +1,144 @@
+---
+import { getCollection } from "astro:content";
+import { localizePath, type Locale } from "../i18n/utils";
+import {
+  isPublished,
+  writingCategory,
+  writingSection,
+} from "../lib/content-policy";
+import { entryPath, getWriting, highlight, shortDate } from "../lib/writing";
+import { readingTime } from "../lib/utils";
+import ArrowIcon from "./ArrowIcon.astro";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const zh = locale === "zh-CN";
+const writing = (await getWriting(locale)).filter(
+  (entry) => writingSection(entry) === "writing",
+);
+const projects = (await getCollection("projects")).filter(
+  (entry) => isPublished(entry) && entry.data.lang === locale,
+);
+const latest = [...writing, ...projects]
+  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
+  .slice(0, 8);
+---
+
+<section
+  id="latest"
+  class="home-section page-container"
+  aria-labelledby="latest-title"
+>
+  <header class="home-heading">
+    <h2 id="latest-title">Latest posts</h2>
+    <div>
+      <a class="text-link" href={localizePath("/blog", locale)}
+        >{zh ? "博客" : "Blog"}
+        {writing.length}
+        <ArrowIcon direction="right" /></a
+      >
+      {
+        projects.length > 0 && (
+          <a class="text-link" href={localizePath("/projects", locale)}>
+            {zh ? "项目" : "Projects"} <ArrowIcon direction="right" />
+          </a>
+        )
+      }
+    </div>
+  </header>
+  <ul role="list">
+    {
+      latest.map((entry) => {
+        const project = entry.collection === "projects";
+        const type = project
+          ? "Project"
+          : writingCategory(entry) === "research"
+            ? "Research"
+            : "Blog";
+        return (
+          <li>
+            <a href={entryPath(entry)}>
+              <span class="title">
+                {project ? entry.data.title : highlight(entry).title}
+              </span>
+              <span class="meta">
+                {type}
+                <time datetime={entry.data.date.toISOString()}>
+                  {shortDate(entry.data.date)}
+                </time>
+              </span>
+              <span class="duration">
+                {project ? (
+                  <ArrowIcon direction="right" />
+                ) : (
+                  readingTime(entry.body) + " min"
+                )}
+              </span>
+            </a>
+          </li>
+        );
+      })
+    }
+  </ul>
+</section>
+<style>
+  header div {
+    display: flex;
+    gap: 1.5rem;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line-strong);
+  }
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+  li a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 1rem;
+    align-items: center;
+    padding: 1.05rem 0;
+  }
+  #latest li a:is(:hover, :focus-visible) {
+    color: var(--accent);
+    text-decoration: none;
+    background: var(--surface-soft);
+  }
+  .title {
+    font: 400 clamp(1.0625rem, 1.65vw, 1.375rem)/1.48 var(--font-title);
+    overflow-wrap: anywhere;
+  }
+  .meta,
+  .duration {
+    font: 0.8125rem/1.6 var(--font-mono);
+    color: var(--muted);
+  }
+  .meta {
+    display: flex;
+    gap: 1.25em;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+  }
+  .duration {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  @media (max-width: 767px) {
+    li:nth-child(n + 6) {
+      display: none;
+    }
+    .duration {
+      grid-row: 2;
+      font-size: 0.75rem;
+    }
+    .title {
+      grid-column: 1/-1;
+    }
+  }
+</style>

@@ -1,0 +1,639 @@
+---
+import { activitySummary } from "../lib/activity";
+import activity from "../data/github-activity.json";
+import { SOCIAL_ICONS, SOCIAL_LINKS } from "../lib/constants";
+import type { Locale } from "../i18n/utils";
+import ArrowIcon from "./ArrowIcon.astro";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const zh = locale === "zh-CN";
+const github = SOCIAL_LINKS.find((link) => link.name === "github")!;
+const {
+  weeks,
+  columns: yearWeeks,
+  runStart,
+  days,
+  months,
+  weekdays,
+  total,
+  active,
+  longest,
+  streak,
+  peakMonth,
+  peakWeekday,
+} = activitySummary(activity.start, activity.counts);
+const starCount = activity.stars.reduce((sum, n) => sum + n, 0);
+const number = (n: number) => n.toLocaleString(locale);
+const events = (n: number) =>
+  zh
+    ? number(n) + " 次贡献"
+    : number(n) + (n === 1 ? " contribution" : " contributions");
+const monthName = (i: number, format: "long" | "narrow" = "long") =>
+  new Date(Date.UTC(2026, i, 1)).toLocaleString(locale, {
+    month: format,
+    timeZone: "UTC",
+  });
+const weekdayName = new Date(Date.UTC(2023, 0, 1 + peakWeekday)).toLocaleString(
+  locale,
+  { weekday: "long", timeZone: "UTC" },
+);
+const { commits, issues, pulls, reviews, repositories } = activity.totals;
+const facts = [
+  {
+    label: zh ? "最长连续活跃" : "Longest streak",
+    value: zh ? longest + " 天" : longest + (longest === 1 ? " day" : " days"),
+    detail: streak,
+    bars: [],
+  },
+  {
+    label: zh ? "峰值月份" : "Peak month",
+    value: total ? monthName(peakMonth) : "—",
+    detail: events(months[peakMonth]),
+    bars: months,
+  },
+  {
+    label: zh ? "最活跃日" : "Most active weekday",
+    value: total ? weekdayName : "—",
+    detail: events(weekdays[peakWeekday]),
+    bars: weekdays,
+  },
+  {
+    label: zh ? "累计获星" : "Stars",
+    value: number(starCount),
+    detail: zh
+      ? `${activity.stars.length} 个公开仓库`
+      : `${activity.stars.length} public repos`,
+    bars: activity.stars.slice(0, 16),
+  },
+];
+const peak = Math.max(1, ...weeks.map((w) => w.sum));
+const last = weeks.length - 1;
+const bytes = activity.languages.reduce((sum, lang) => sum + lang.bytes, 0);
+const languages = activity.languages.slice(0, 3);
+if (activity.languages.length > 3)
+  languages.push({
+    name: zh ? "其他" : "Other",
+    bytes: bytes - languages.reduce((sum, lang) => sum + lang.bytes, 0),
+  });
+---
+
+<section
+  class="page-container home-section"
+  id="pattern"
+  aria-labelledby="github-caption"
+>
+  <figure aria-labelledby="github-caption">
+    <figcaption id="github-caption">
+      <h2>Pattern of life</h2>
+      <a
+        href={github.url}
+        aria-label={zh
+          ? "在 GitHub 查看 Zoran 的公开项目"
+          : "View Zoran’s GitHub profile"}
+        ><span aria-hidden="true" set:html={SOCIAL_ICONS.github} /></a
+      >
+    </figcaption>
+    <div class="observations">
+      <div class="headline">
+        <span
+          >{zh ? "年度公开贡献" : "Public contributions"} · {
+            activity.start.slice(0, 4)
+          }</span
+        >
+        <strong>{number(total)}</strong>
+        <span
+          >{
+            zh
+              ? `过去 ${days.length} 天中有 ${active} 天活跃`
+              : `${active} active days out of ${days.length}`
+          }</span
+        >
+        <div class="meter" aria-hidden="true">
+          <i style={{ width: (100 * active) / days.length + "%" }}></i>
+        </div>
+      </div>
+      <dl>
+        {
+          facts.map(({ label, value, detail, bars }) => (
+            <div>
+              <dt>{label}</dt>
+              <dd>
+                <>
+                  <b>{value}</b>
+                  <span>{detail}</span>
+                </>
+                {bars.length ? (
+                  <div class="spark" aria-hidden="true">
+                    {bars.map((n) => (
+                      <i
+                        style={{
+                          height: n
+                            ? `max(2px, ${(100 * n) / Math.max(...bars, 1)}%)`
+                            : "1px",
+                          opacity:
+                            n === 0 ? 0.25 : n === Math.max(...bars) ? 1 : 0.55,
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div class="run" aria-hidden="true">
+                    <i
+                      style={{
+                        marginLeft: (runStart / days.length) * 100 + "%",
+                        width: (longest / days.length) * 100 + "%",
+                      }}
+                    />
+                  </div>
+                )}
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+      <details>
+        <summary>{zh ? "贡献明细" : "Contribution breakdown"}</summary>
+        <p>
+          {
+            zh
+              ? `提交 ${commits} 次，拉取请求 ${pulls} 个，议题 ${issues} 个，代码审查 ${reviews} 次，新建仓库 ${repositories} 个。只统计公开项目，获星数另计。`
+              : `${commits} commits, ${pulls} pull requests, ${issues} issues, ${reviews} reviews and ${repositories} new repositories. Public projects only. Stars are counted separately.`
+          }
+        </p>
+      </details>
+    </div>
+    <div
+      class="activity"
+      data-activity
+      style={{ "--weeks": yearWeeks, "--available": weeks.length }}
+    >
+      <div class="week-controls">
+        <button type="button" aria-label={zh ? "上一周" : "Previous week"}
+          ><ArrowIcon direction="left" /></button
+        >
+        <output aria-live="polite"
+          >{weeks[last].range + " · " + events(weeks[last].sum)}</output
+        >
+        <button type="button" disabled aria-label={zh ? "下一周" : "Next week"}
+          ><ArrowIcon direction="right" /></button
+        >
+      </div>
+      <div class="chart">
+        <div class="columns" aria-hidden="true">
+          {
+            weeks.map((week, i) => (
+              <div
+                class:list={["week", { current: i === last }]}
+                data-label={week.range + " · " + events(week.sum)}
+              >
+                <div class="pillar">
+                  <span
+                    style={{
+                      height: week.sum
+                        ? `max(3px, ${(100 * week.sum) / peak}%)`
+                        : "1px",
+                    }}
+                  />
+                </div>
+                {Array.from({ length: week.offset }, () => (
+                  <span class="pad" />
+                ))}
+                {week.group.map((day) => (
+                  <span class="day" data-level={day.level} />
+                ))}
+              </div>
+            ))
+          }
+        </div>
+        <input
+          type="range"
+          min="0"
+          max={last}
+          value={last}
+          aria-valuetext={weeks[last].range + " · " + events(weeks[last].sum)}
+          aria-label={zh ? "按周查看公开贡献" : "Public contributions by week"}
+        />
+      </div>
+      <div class="months" aria-hidden="true">
+        {
+          weeks.map(({ month }, i) => (
+            <span>
+              {(i === 0 || month !== weeks[i - 1].month) &&
+                (i === 0 || i < weeks.length - 1) &&
+                (zh ? month + 1 : monthName(month, "narrow"))}
+            </span>
+          ))
+        }
+      </div>
+      <div class="language-key">
+        <div class="bar" aria-hidden="true">
+          {languages.map((lang) => <span style={{ flexGrow: lang.bytes }} />)}
+        </div>
+        <ul
+          aria-label={zh
+            ? "自有公开仓库的代码字节占比，不含派生仓库"
+            : "Bytes in owned public repositories, excluding forks"}
+        >
+          {
+            languages.map((lang) => (
+              <li>
+                {lang.name}{" "}
+                <span>{Math.round((lang.bytes * 1000) / bytes) / 10}%</span>
+              </li>
+            ))
+          }
+        </ul>
+        <small
+          >{
+            zh
+              ? "自有公开仓库 · 按代码字节统计"
+              : "Public, non-fork repositories by bytes"
+          } · <time datetime={activity.end}>{activity.end}</time></small
+        >
+      </div>
+    </div>
+  </figure>
+</section>
+
+<script>
+  const chart = document.querySelector<HTMLElement>("[data-activity]");
+  if (chart) {
+    const slider = chart.querySelector("input")!;
+    const [prev, next] = chart.querySelectorAll("button");
+    const result = chart.querySelector("output")!;
+    const columns = chart.querySelectorAll<HTMLElement>(".week");
+    function select(index: number) {
+      slider.value = String(index);
+      const i = slider.valueAsNumber;
+      columns.forEach((column, j) =>
+        column.classList.toggle("current", j === i),
+      );
+      const label = columns[i].dataset.label!;
+      result.value = label;
+      slider.setAttribute("aria-valuetext", label);
+      prev.disabled = i === 0;
+      next.disabled = i === columns.length - 1;
+    }
+    prev.onclick = () => select(slider.valueAsNumber - 1);
+    next.onclick = () => select(slider.valueAsNumber + 1);
+    slider.oninput = () => select(slider.valueAsNumber);
+    slider.onpointermove = (event) => {
+      if (event.pointerType !== "mouse" || event.buttons) return;
+      const bounds = slider.getBoundingClientRect();
+      select(
+        Math.floor(
+          ((event.clientX - bounds.left) * columns.length) / bounds.width,
+        ),
+      );
+    };
+    select(slider.valueAsNumber);
+  }
+</script>
+<style>
+  figure {
+    min-width: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr);
+    column-gap: clamp(2rem, 5vw, 5rem);
+    row-gap: 1rem;
+    font: 0.875rem/1.5 var(--font-ui);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  figcaption {
+    grid-column: 1/-1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  figcaption h2 {
+    color: var(--ink);
+    margin: 0;
+    font: 400 clamp(1.375rem, 2.9vw, 1.875rem)/1.45 var(--font-display-en);
+  }
+  figcaption a {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0 -0.65rem 0 0;
+    align-self: center;
+  }
+  figcaption a:hover {
+    color: var(--garden-green);
+  }
+
+  .headline {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 1rem;
+  }
+  .headline strong {
+    grid-column: 1;
+    grid-row: 1/3;
+    font: 400 3.7rem/1 var(--font-title);
+    color: var(--garden-green);
+  }
+  .headline span:first-child {
+    grid-column: 2;
+    align-self: end;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .meter {
+    grid-column: 1/-1;
+    background: var(--line);
+    height: 5px;
+    margin-block: 1rem;
+  }
+  .meter i {
+    display: block;
+    height: 100%;
+    background: var(--garden-green);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+  }
+  dl > div {
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--line);
+  }
+  dl > div:nth-child(odd) {
+    padding-right: 1.1rem;
+  }
+  dl > div:nth-child(even) {
+    padding-left: 1.1rem;
+    border-left: 1px solid var(--line);
+  }
+  dt {
+    font-size: 0.8125rem;
+  }
+  dd {
+    margin: 0;
+    font-size: 0.8125rem;
+  }
+  dd b {
+    display: block;
+    color: var(--ink);
+    font: 500 clamp(1.25rem, 2vw, 1.55rem)/1.5 var(--font-title);
+    overflow-wrap: anywhere;
+  }
+  .spark,
+  .run {
+    display: flex;
+    align-items: end;
+    gap: 2px;
+    height: 1.15rem;
+    margin-top: 0.35rem;
+  }
+  .spark i {
+    background: var(--garden-green);
+    flex: 1;
+  }
+  .run {
+    gap: 0;
+    background: linear-gradient(transparent 42%, var(--line) 42%);
+  }
+  .run i {
+    height: 58%;
+    background: var(--garden-green);
+  }
+  details {
+    font-size: 0.8125rem;
+    border-top: 1px solid var(--line);
+  }
+  summary {
+    cursor: pointer;
+    padding-block: 0.6rem;
+  }
+  details p {
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+  .activity {
+    min-width: 0;
+    align-self: center;
+  }
+  .week-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.875rem;
+    margin-bottom: 0.6rem;
+  }
+  button {
+    width: 2.5rem;
+    height: 2.75rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  button:hover:not(:disabled) {
+    color: var(--accent);
+  }
+  output {
+    min-width: 10rem;
+    text-align: center;
+  }
+  .chart {
+    position: relative;
+  }
+  .columns,
+  .months {
+    display: grid;
+    grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+    gap: 1.5px;
+  }
+  .week {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5px;
+  }
+  .pillar {
+    height: clamp(4rem, 7vw, 6rem);
+    display: flex;
+    align-items: flex-end;
+    margin-bottom: 3px;
+  }
+  .pillar span {
+    display: block;
+    width: 100%;
+    background: var(--garden-green);
+    opacity: 0.72;
+  }
+  .week.current .pillar span {
+    background: var(--accent);
+    opacity: 1;
+  }
+  .week.current {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: crosshair;
+    width: calc(100% * var(--available) / var(--weeks));
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    touch-action: pan-y;
+  }
+  input::-webkit-slider-thumb {
+    appearance: none;
+    width: calc(100% / var(--available));
+    height: 100%;
+  }
+  input::-moz-range-thumb {
+    width: calc(100% / var(--available));
+    border: none;
+  }
+  .chart:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .months {
+    margin-top: 0.25rem;
+    font-size: 0.6875rem;
+  }
+  .day,
+  .pad {
+    aspect-ratio: 1;
+  }
+  .day {
+    background: color-mix(
+      in srgb,
+      var(--garden-green) var(--strength, 10%),
+      transparent
+    );
+  }
+  [data-level="1"] {
+    --strength: 30%;
+  }
+  [data-level="2"] {
+    --strength: 50%;
+  }
+  [data-level="3"] {
+    --strength: 74%;
+  }
+  [data-level="4"] {
+    --strength: 100%;
+  }
+  .bar {
+    display: flex;
+    gap: 2px;
+    height: 0.3rem;
+    margin: 1.125rem 0 0.5rem;
+  }
+  .bar span,
+  li::before {
+    background: var(--swatch, var(--garden-green));
+  }
+  .bar span:nth-child(2),
+  li:nth-child(2) {
+    --swatch: var(--section-blue);
+  }
+  .bar span:nth-child(3),
+  li:nth-child(3) {
+    --swatch: #c58943;
+  }
+  .bar span:nth-child(4),
+  li:nth-child(4) {
+    --swatch: color-mix(in srgb, var(--muted) 54%, transparent);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    list-style: none;
+    padding: 0;
+    gap: 0.25rem 0.85rem;
+    font-size: 0.8125rem;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--ink);
+  }
+  li::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+  }
+  li span,
+  small {
+    color: var(--muted);
+  }
+  small {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.75rem;
+  }
+
+  @media (max-width: 899px) {
+    figure {
+      display: block;
+    }
+    figcaption {
+      margin-bottom: 0.875rem;
+    }
+    .activity {
+      margin-top: 0.5rem;
+    }
+    .headline strong {
+      font-size: 3.25rem;
+    }
+  }
+  @media (max-width: 540px) {
+    ul {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .week,
+    .months,
+    .columns {
+      gap: 1px;
+    }
+    .headline {
+      column-gap: 0.75rem;
+      font-size: 0.8125rem;
+    }
+    .headline strong {
+      font-size: 2.9rem;
+    }
+    dl > div:nth-child(odd) {
+      padding-right: 0.75rem;
+    }
+    dl > div:nth-child(even) {
+      padding-left: 0.75rem;
+    }
+    .week-controls {
+      margin-bottom: 0;
+    }
+    .spark,
+    .run {
+      height: 0.9rem;
+    }
+    .months {
+      font-size: 0.65rem;
+    }
+  }
+</style>

@@ -1,12 +1,14 @@
 ---
+import LifeNavigation from "./LifeNavigation.astro";
 import ArrowIcon from "./ArrowIcon.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { editorial } from "../i18n/editorial";
 import { localizePath, type Locale } from "../i18n/utils";
 import { entryPath, type WritingEntry } from "../lib/writing";
-import type { PageLinks } from "../lib/pagination";
+import { ARTICLE_PAGE_SIZE, type PageLinks } from "../lib/pagination";
 
 interface Props {
+  archive: "blog" | "life";
   entries: WritingEntry[];
   page: PageLinks;
 }
@@ -14,12 +16,38 @@ const { entries, page } = Astro.props;
 const locale = (Astro.currentLocale ?? "zh-CN") as Locale;
 const zh = locale === "zh-CN";
 const c = editorial(locale);
+const life = Astro.props.archive === "life";
+const title = life ? c.life : c.writing;
+const description = life
+  ? zh
+    ? "游记、个人经历和成长随笔。"
+    : "Travel journals and personal reflections."
+  : c.writingDeck;
+
+// Each static page has two addressable halves on small screens.
+const half = ARTICLE_PAGE_SIZE / 2;
+const first = page.current * 2 - 1;
+const last = Math.ceil(page.total / half);
+const prev = page.prev && localizePath(page.prev, locale);
+const next = page.next && localizePath(page.next, locale);
+const pagers = [
+  { view: "wide", current: page.current, last: page.last, prev, next },
+  {
+    view: "first",
+    current: first,
+    last,
+    prev: prev && prev + "#more",
+    next: entries.length > half ? "#more" : next,
+  },
+  { view: "second", current: first + 1, last, prev: "#start", next },
+].filter((pager) => pager.last > 1 && pager.current <= pager.last);
 ---
 
-<BaseLayout title={c.writing} description={c.writingDeck}>
-  <div class="page-container blog-index">
-    <header>
-      <h1>{c.writing}</h1>
+<BaseLayout title={title} description={description}>
+  <div class="page-container blog-index" id="start">
+    {life && <LifeNavigation />}
+    <header id={entries.length > half ? "more" : undefined}>
+      <h1>{title}</h1>
       <a class="text-link" href={localizePath("/subscribe", locale)}
         >{zh ? "订阅" : "Subscribe"}</a
       >
@@ -37,28 +65,57 @@ const c = editorial(locale);
         <p>{c.empty}</p>
       )
     }
+
     {
-      page.last > 1 && (
-        <nav class="pagination" aria-label={zh ? "博客分页" : "Blog pages"}>
-          {page.prev ? (
-            <a href={localizePath(page.prev, locale)}>
+      pagers.map((pager) => (
+        <nav
+          class="pagination"
+          data-view={pager.view}
+          aria-label={zh ? title + "分页" : title + " pages"}
+        >
+          {pager.prev ? (
+            <a href={pager.prev}>
               <ArrowIcon direction="left" /> {zh ? "上一页" : "Previous"}
             </a>
           ) : (
             <span />
           )}
           <span>
-            {page.current} / {page.last}
+            {pager.current} / {pager.last}
           </span>
-          {page.next ? (
-            <a href={localizePath(page.next, locale)}>
+          {pager.next ? (
+            <a href={pager.next}>
               {zh ? "下一页" : "Next"} <ArrowIcon direction="right" />
             </a>
           ) : (
             <span />
           )}
         </nav>
-      )
+      ))
     }
   </div>
 </BaseLayout>
+<style>
+  #more {
+    scroll-margin-top: 6rem;
+  }
+  .pagination a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+  [data-view]:not([data-view="wide"]) {
+    display: none;
+  }
+  @media (max-width: 767px) {
+    [data-view="wide"],
+    header:not(:target) ~ ul li:nth-child(n + 11),
+    #more:target ~ ul li:nth-child(-n + 10) {
+      display: none;
+    }
+    header:not(:target) ~ [data-view="first"],
+    #more:target ~ [data-view="second"] {
+      display: flex;
+    }
+  }
+</style>

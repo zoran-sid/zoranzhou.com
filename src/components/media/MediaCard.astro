@@ -10,6 +10,7 @@ interface Props {
   item: MediaListItem;
   locale: Locale;
   compact?: boolean;
+  review?: string;
 }
 const { item, locale, compact = false } = Astro.props;
 const zh = locale === "zh-CN";
@@ -110,16 +111,22 @@ const Tag = link ? "a" : "div";
         )
       ) : item.category !== "books" ? (
         <p>
-          {statuses[item.status]}{
-            item.rating > 0 && (
-              <>
-                {" "}
-                · {zh ? "我的评分" : "My rating"} {item.rating}/5
-              </>
-            )
-          }
+          {statuses[item.status]}
+          {item.rating > 0 && (
+            <>
+              {" "}
+              · {zh ? "我的评分" : "My rating"} {item.rating}/5
+            </>
+          )}
         </p>
       ) : null
+    }
+    {
+      Astro.props.review && (
+        <a class="text-link" href={Astro.props.review}>
+          {zh ? "阅读书评" : "Read review"}
+        </a>
+      )
     }
   </div>
 </article>

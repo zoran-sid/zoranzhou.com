@@ -119,7 +119,11 @@ test("itineraries, everyday notes and technical guides keep distinct reading pat
   assert.equal(isArticle(entry({ format: "guide" })), true);
   assert.equal(writingFormat(entry({ tags: ["Travel"] })), "essay");
 });
-test("weekly posts and all legacy article formats belong to the blog", () => {
+test("weekly posts and legacy writing are articles with separate archives", () => {
+  assert.equal(writingSection(entry({ format: "essay", tags: ["周记"] })), "life");
+  assert.equal(writingSection(entry({ tags: ["reading review"] }, "essays")), "library");
+  assert.equal(writingSection(entry({ tags: ["Life"] })), "life");
+  assert.equal(writingSection(entry({ format: "research" })), "writing");
   for (const post of [
     entry({ format: "essay", tags: ["周记"] }),
     entry({ format: "guide" }),
