@@ -6,7 +6,7 @@ author: Zoran
 maturity: growing
 draft: false
 publication: approved
-title: PHP 文件包含与流包装器
+title: PHP 文件包含与任意文件上传
 description: 一个以 .txt 结尾的文件，为什么会显示 PHP 配置表？从同一份文件的原文、输出和返回值说起，分析本地与远程文件包含、流包装器和自动补后缀的处理逻辑。
 date: 2022-06-05
 tags:
@@ -18,7 +18,7 @@ tags:
 updated: 2026-12-30
 ---
 
-向入口页面传入 `page=phpinfo.txt` 后，页面顶部先打出一句英文，紧接着下面渲染出一张再熟悉不过的紫色表格：
+入口页先打印一句 `Pass value to page`，下面却出现了一张 PHP 配置表。被包含的文件叫 `phpinfo.txt`。
 
 ```text
 请求参数    ?page=phpinfo.txt
@@ -27,17 +27,13 @@ updated: 2026-12-30
             PHP Version 5.4.31
 ```
 
-真正耐人寻味的细节藏在文件名末尾——明明请求的是一个 `.txt` 文件，浏览器里却跑出了完整的 PHP 配置表。回头核对入口脚本才发现，第一行英文是入口脚本自己输出的，下面那张配置表，则来自被它包含进来的 `phpinfo.txt`。
-
-后缀名并不是 PHP 决定「是否执行代码」的依据。本文从这个看似反常的 `.txt` 文件切入，依次拆解 `include` 与普通文件读取的底层差异、返回值与输出缓冲、`_once` 及缺失文件时的错误处理，再延伸到本地/远程文件包含（LFI/RFI）、流包装器（Stream Wrapper），最后落到白名单映射与转义输出两类修复方案。
+第一行来自入口脚本，配置表来自 `phpinfo.txt`。文件名以 `.txt` 结尾，内容仍被 PHP 解析了。
 
 ---
 
 ## 0x01 同一个 txt 文件的两种结果
 
-先把上面的场景缩到最小：保留入口文件里的那句英文，把配置表换成上一篇用过的算式 `3 - 1`，再在文件首尾各放一个字母，方便观察 PHP 究竟从哪里进入代码解析、又在哪里退回普通文本。
-
-目录结构如下：
+把配置表换成上一篇的算式 `3 - 1`，保留入口的英文提示。再在被包含文件的两端各放一个字母，看看哪些字符会原样输出。
 
 ```text
 /demo/
@@ -45,13 +41,13 @@ updated: 2026-12-30
 └── page.txt
 ```
 
-其中 `page.txt` 只有一行内容，末尾不带换行符：
+`page.txt` 只有一行，末尾没有换行。
 
 ```php
 A<?php echo 3 - 1; ?>B
 ```
 
-下面几段入口代码均单独放入 `main.php` 运行一次，输出按响应原文记录。先看普通的文件读取：
+下面每段入口代码都单独放在 `main.php` 中运行。先读文件原文。
 
 ```php
 <?php
@@ -59,13 +55,11 @@ $file = __DIR__ . '/page.txt';
 echo file_get_contents($file), PHP_EOL;
 ```
 
-输出为文件原文：
-
 ```text
 A<?php echo 3 - 1; ?>B
 ```
 
-再把读取方式换成 `include`，并加回开头那句英文：
+换成 `include`，把英文提示加回来。
 
 ```php
 <?php
@@ -73,14 +67,12 @@ echo 'Pass value to page', PHP_EOL;
 include __DIR__ . '/page.txt';
 ```
 
-这次的输出完全变了：
-
 ```text
 Pass value to page
 A2B
 ```
 
-首尾的 `A` 和 `B` 原封不动地留在了页面上，中间的 PHP 代码块则只剩下计算结果 `2`。把这一行按解析阶段拆开，恰好是三段：
+`A` 和 `B` 仍在两端，中间只剩算式的结果 `2`。
 
 ```text
 A                    → 原样输出 A
@@ -88,13 +80,13 @@ A                    → 原样输出 A
 B                    → 原样输出 B
 ```
 
-当客户端直接请求一个文件时，由 Web 服务器根据配置（常见如扩展名或路径规则）决定交给谁处理；但在这个例子里，Web 服务器早已把入口脚本 `main.php` 交给了 PHP 引擎。脚本执行到 `include` 时，PHP 打开第二个文件，默认从普通文本（HTML 模式）起步，直到遇见 PHP 起始标记 `<?php` 才切入代码解析区，遇到结束标记 `?>` 后再切回文本模式（详见 [PHP 对 include 的说明](https://www.php.net/manual/en/function.include.php)）。这既解释了为什么 `.txt` 里的代码会被执行，也解释了为什么两端的 `A` 和 `B` 都能原样保留。
+直接请求文件时，Web 服务器按路径等配置决定交给哪个处理器。这个例子里，`main.php` 已经交给了 PHP。执行 `include` 时，PHP 从普通文本开始读第二个文件，遇到 `<?php` 就解析代码，遇到 `?>` 再切回文本。[PHP 对 include 的说明](https://www.php.net/manual/en/function.include.php)
 
 ---
 
 ## 0x02 页面上是 2，返回值却是 1
 
-将 `include` 的表达式结果赋给变量，并紧接着打印出来：
+把 `include` 表达式的值赋给变量，再打印变量。
 
 ```php
 <?php
@@ -104,21 +96,19 @@ echo PHP_EOL;
 var_dump($result);
 ```
 
-运行结果如下：
-
 ```text
 A2B
 int(1)
 ```
 
-算式的结果出现在第一行，`$result` 拿到的值却在第二行。二者并不来自同一个通道：
+上面第一行是文件输出，第二行才是 `$result`。
 
 ```text
 page.txt 里的 echo    → 输出 2
 include 表达式         → 返回 1
 ```
 
-被包含文件中的 `echo` 直接把 `2` 写进了标准输出；由于 `page.txt` 中没有显式的 `return` 语句，包含成功后 `include` 表达式默认返回整数 `1`。如果业务代码需要把执行产生的整段 `A2B` 捕获到变量里，就需要借助输出缓冲（Output Buffering）来承接：
+`echo` 把 `2` 写进输出。`page.txt` 没有显式 `return`，所以包含成功时，`include` 返回整数 `1`。要把整段 `A2B` 存到变量里，可以用输出缓冲（Output Buffering）。
 
 ```php
 <?php
@@ -132,14 +122,12 @@ var_dump($raw === $html);
 var_dump($html);
 ```
 
-运行输出：
-
 ```text
 bool(false)
 string(3) "A2B"
 ```
 
-针对同一个 `page.txt`，现在已经衍生出三种截然不同的结果：
+对同一个 `page.txt`，这三种写法取到的是不同的值。
 
 | 取值方式 | 拿到的内容 |
 | --- | --- |
@@ -147,7 +135,7 @@ string(3) "A2B"
 | `ob_get_clean()` | 文件在 `include` 执行期间产生的输出 `A2B` |
 | `include $file` | 本次包含表达式本身的返回值 `1` |
 
-> 排查代码时很容易把「页面已经显示的内容」与「参与后续逻辑比较的值」混为一谈。例如，某个页面同时调用了 `show_source()`、`include` 和 `file_get_contents()`：前者只负责把源码高亮渲染到页面上，真正送入字符串比较的，是 `file_get_contents()` 读回来的原始字符（参见 [show_source](https://www.php.net/manual/en/function.show-source.php) 与 [file_get_contents](https://www.php.net/manual/en/function.file-get-contents.php)）。
+> 有个页面同时用了 `show_source()`、`include` 和 `file_get_contents()`。`show_source()` 把源码高亮输出，后面的字符串比较使用 `file_get_contents()` 返回的原文。[show_source](https://www.php.net/manual/en/function.show-source.php)和 [file_get_contents](https://www.php.net/manual/en/function.file-get-contents.php)
 
 ---
 
@@ -155,7 +143,7 @@ string(3) "A2B"
 
 ### 同一份文件包含两次
 
-连续调用两次 `include`：
+对同一条路径调用两次 `include`。
 
 ```php
 <?php
@@ -165,13 +153,13 @@ include $file;
 echo PHP_EOL;
 ```
 
-文件内容会被连续执行并输出两遍：
+文件执行了两次，输出连在一起。
 
 ```text
 A2BA2B
 ```
 
-将语句换成 `include_once`，并把两次调用的返回值分别记录下来：
+换成 `include_once`，保留两次返回值。
 
 ```php
 <?php
@@ -182,19 +170,17 @@ echo PHP_EOL;
 var_dump($first, $again);
 ```
 
-输出如下：
-
 ```text
 A2B
 int(1)
 bool(true)
 ```
 
-第一次调用实际加载并执行了 `page.txt`，返回前文看到的整数 `1`；第二次遇到同一份文件时，PHP 直接跳过文件内容，返回布尔值 `true`。
+第一次加载 `page.txt`，返回整数 `1`。第二次碰到同一份文件时，PHP 跳过文件内容，返回布尔值 `true`。
 
-这里特意选用 `var_dump()` 而非 `echo`——如果直接用 `echo` 打印，整数 `1` 和布尔值 `true` 在输出中都会显示成字符 `1`，恰好把两次调用的本质差异抹平了。
+用 `var_dump()` 能看到整数 `1` 和布尔值 `true`。用 `echo` 打印，两者都会显示成字符 `1`。
 
-把同样两行换成 `require_once`，现象完全一致：
+换用 `require_once`，这次的输出和返回值相同。
 
 ```php
 <?php
@@ -211,11 +197,11 @@ int(1)
 bool(true)
 ```
 
-需要明确的是，`_once` 的去重作用域仅限于**单次脚本执行生命周期内**；客户端重新发起一次 HTTP 请求时，页面依然会再输出一遍 `A2B`。
+`_once` 只在当前这次脚本执行中去重。重新发起一次 HTTP 请求，仍会输出一遍 `A2B`。
 
 ### 文件找不到时
 
-目录中依然只有 `main.php` 和 `page.txt`。现在故意将目标改为不存在的 `missing.txt`，并在包含语句前后各放一行输出作为执行标记：
+目录里只有 `main.php` 和 `page.txt`。现在把目标换成不存在的 `missing.txt`，在包含语句前后各打印一行。
 
 ```php
 <?php
@@ -225,7 +211,7 @@ var_dump($result);
 echo "after\n";
 ```
 
-省去警告文本中的具体路径与行号后，输出包含以下几项：
+这里省去了警告里的路径和行号。
 
 ```text
 before
@@ -235,7 +221,7 @@ bool(false)
 after
 ```
 
-可以看到，`include` 失败后发出警告并返回 `false`，脚本随后继续执行，顺利打印出了 `after`。再对比 `require` 的表现：
+`include` 发出警告，返回 `false`，然后继续打印 `after`。接着看 `require`。
 
 ```php
 <?php
@@ -249,13 +235,13 @@ PHP 7.4    before → Warning → Fatal error
 PHP 8.1    before → Warning → Uncaught Error
 ```
 
-两个版本下脚本都当场中断，没能走到 `after`。自 PHP 8 起，`require` 失败会抛出可捕获的 `Error`（此处未做 `try/catch` 处理，详见 [PHP 对 require 失败行为的说明](https://www.php.net/manual/en/function.require.php)）。回到文章开头提到的那个 PHP 5 入口脚本，它的顶部还写了一句 `error_reporting(0)`——在错误显示被静默屏蔽的环境下，如果只看浏览器里有没有打印警告，很容易连「脚本究竟执行到了哪一行才停下」一并看漏。
+两个版本都没走到 `after`。PHP 8 起，`require` 失败会抛出可捕获的 `Error`，这段代码没有 `try/catch`。旧的 PHP 5 入口脚本用了 `error_reporting(0)`。遇到这种页面，可以用前后的输出标记判断脚本走到了哪一步。[PHP 对 require 失败行为的说明](https://www.php.net/manual/en/function.require.php)
 
 ---
 
 ## 0x04 本地文件包含与远程文件包含
 
-文章开头的页面把外部传入的 `page` 参数直接交给了包含语句；另一个常见入口则接收 `file` 参数，当未指定目标文件时，顺手把入口脚本自身的源码打印出来。将两处逻辑的执行分支并排对比：
+开头的入口把 `page` 交给包含语句。另一个入口接收 `file`，未指定时会显示入口脚本的源码。
 
 ```text
 入口一    打印 Pass value to page
@@ -266,11 +252,15 @@ PHP 8.1    before → Warning → Uncaught Error
           └─ 未设置 → 显示入口源码
 ```
 
-与前面 `/demo/main.php` 把路径写死在代码里不同，这里访问者提交的参数直接参与了文件路径的构造。一旦程序允许外部输入选中原本不该由访问者指定的文件，文件包含漏洞便随之产生。
+![本地文件包含实验的原始页面。file 指向 view.html，页面显示了所选内容。](https://e5d9f02.webp.fi/studio/v1/84f27a5c-f6cd-4116-ab8c-fff448d72d8c.jpg)
+
+*本地文件包含实验的原始页面。file 指向 view.html，页面显示了所选内容。*
+
+`/demo/main.php` 的演示使用固定路径。这两个入口允许参数参与文件选择。如果访问者能选中应用原本不打算开放的文件，就会出现文件包含漏洞。
 
 ### 本地文件包含（LFI）
 
-这里的「本地」指的是运行 PHP 的那台服务器本身。除了应用代码，服务器上通常还存放着访问日志、会话文件和用户上传的附件——尽管写入它们的程序各不相同，却都落在同一套本地文件系统里：
+「本地」指运行 PHP 的服务器。访问日志、会话文件和上传附件都可能存在这台机器上，内容却来自不同的地方。
 
 | 文件类型 | 内容来源 | 正常用途 |
 | --- | --- | --- |
@@ -278,7 +268,7 @@ PHP 8.1    before → Warning → Uncaught Error
 | 文件型 Session | 应用持久化保存的会话状态 | 在多次请求之间恢复用户状态 |
 | 上传的附件 | 用户通过业务接口提交的文件 | 供后续下载或在线预览 |
 
-以访问日志为例，一条请求被写入日志文件时，Web 服务器只是在忠实记录一次访问行为。但后续如果有 PHP 页面需要读取并展示这份日志，选用哪种 API 就会立刻复现第一节的分野：
+访问日志本来是服务器保存的文本。PHP 页面如果要显示日志，普通读取和包含会走不同的处理路径。
 
 ```text
 保存到磁盘的文本
@@ -286,11 +276,11 @@ PHP 8.1    before → Warning → Uncaught Error
 └─ 交给包含语句 → PHP 解析文件内容
 ```
 
-文件上传与文件包含也经常在攻击链里结伴出现：上传接口决定「哪些文件能落盘」，包含语句决定「落盘后的哪些内容会被 PHP 解析执行」。这两处缺陷完全可以分布在两个毫无直接关联的业务页面上。
+上传接口决定文件能不能保存，包含语句决定文件内容会不会被 PHP 解析。这两处可以分布在不同的业务页面。
 
 ### 远程文件包含（RFI）
 
-再回头细看文章开头那张紫色配置表，把与远程包含直接相关的两行配置摘出来：
+当时的 PHP 配置表里有两行和远程文件访问有关。
 
 ```text
 PHP Version 5.4.31
@@ -300,9 +290,9 @@ allow_url_fopen     On             On
 allow_url_include   On             On
 ```
 
-根据 [PHP 文件系统配置](https://www.php.net/manual/en/filesystem.configuration.php)，`allow_url_fopen` 控制是否允许文件系统函数通过 URL 访问远程资源，`allow_url_include` 则进一步控制 `include` / `require` 类语句能否使用支持 URL 的流包装器，后者依赖前者开启。上表记录的是当年测试环境的特定配置，在官方默认配置中，`allow_url_include` 为 `Off`。
+`allow_url_fopen` 控制文件系统函数能否通过 URL 读取相应资源。`allow_url_include` 控制 `include`、`require` 能否使用相应的 URL 包装器，并依赖前者开启。当时的环境把两项都开了，`allow_url_include` 的默认值是 `Off`。[PHP 文件系统配置](https://www.php.net/manual/en/filesystem.configuration.php)
 
-沿用第一节的减法示例，假设远端服务器收到请求后，先将那行代码当作 PHP 执行完毕，再把结果发回本地：
+沿用第一节的算式。这里假设远端服务器先按 PHP 执行，再把输出发给本地。
 
 ```text
 远端文件内容    A<?php echo 3 - 1; ?>B
@@ -310,13 +300,13 @@ allow_url_include   On             On
 本地收到的内容  A2B
 ```
 
-此时本地 PHP 通过 HTTP 拿到的只是远端的**响应正文**。减法运算在远端早已结束，传回来的只剩 `A2B` 三个普通字符，本地再经过一次解析，页面上呈现的依然是 `A2B`。单看最终输出的这三个字符，根本无法分辨算式究竟是在远端还是在本地执行的。
+本地收到的是 HTTP 响应正文。这个例子里，远端已经把算式算完，传过来的 `A2B` 会被本地当作普通文本输出。仅凭页面上的三个字符，无法确定是哪一端执行了算式。
 
 ---
 
 ## 0x05 PHP 里的伪协议
 
-安全测试中常说的 PHP「伪协议」，在官方文档中对应的正式名称是 **流包装器（`stream wrapper`）**。前面读写的都是磁盘上的常规文件，而切换不同的流包装器，读取的数据源也可以变成当前请求的原始正文或归档文件内部条目：
+常说的 PHP「伪协议」，在手册里的名称是流包装器（`stream wrapper`）。文件系统函数通过它可以读磁盘文件、请求正文或归档里的条目。
 
 | 常见写法 | 指向的数据来源 |
 | --- | --- |
@@ -329,7 +319,7 @@ allow_url_include   On             On
 
 ### input 和 filter
 
-这里藏着一个容易数错的小细节：把上表中的 6 行拿去和 `stream_get_wrappers()` 返回的注册列表一一比对，最终只能找到 5 个对应的包装器名称：
+把表中的六种写法和 `stream_get_wrappers()` 返回的名字对照，能找到五个对应的包装器。
 
 ```php
 <?php
@@ -340,8 +330,6 @@ foreach (['file', 'php', 'data', 'zip', 'phar'] as $name) {
 }
 ```
 
-运行输出：
-
 ```text
 file yes
 php yes
@@ -350,11 +338,11 @@ zip yes
 phar yes
 ```
 
-原因是 `input` 和 `filter` 都归属在 `php` 包装器之下。`stream_get_wrappers()` 反映的是当前运行环境已经注册了哪些流包装器，至于具体能用它们执行哪些操作，还需要结合包装器自身的能力以及对应配置项来判断（参见 [PHP 支持的协议与包装器](https://www.php.net/manual/en/wrappers.php)）。
+`input` 和 `filter` 同属 `php` 包装器。`stream_get_wrappers()` 列出当前环境已经注册的包装器。可用的操作还要看每种包装器支持什么，以及相应的 PHP 配置。[PHP 支持的协议与包装器](https://www.php.net/manual/en/wrappers.php)
 
 ### 请求正文里的 page.txt
 
-把 `page.txt` 这 8 个字符作为纯文本放进 HTTP 请求正文，末尾不加换行：
+把 `page.txt` 这 8 个字符作为纯文本放进 HTTP 请求体，末尾不加换行。
 
 ```http
 Content-Type: text/plain
@@ -363,7 +351,7 @@ Content-Length: 8
 page.txt
 ```
 
-入口脚本只通过 `php://input` 做一次读取：
+入口通过 `php://input` 读取请求体。
 
 ```php
 <?php
@@ -371,19 +359,17 @@ $body = file_get_contents('php://input');
 var_dump($body);
 ```
 
-输出结果：
-
 ```text
 string(8) "page.txt"
 ```
 
-对照第一节的 `file_get_contents($file)`：当时它从磁盘读回了 `A<?php echo 3 - 1; ?>B`；同样调用 `file_get_contents()`，换用 `php://input` 后读到的则是请求正文里的 8 个字符——客户端在正文里发了什么，它就原样读回什么（详见 [PHP 输入流](https://www.php.net/manual/en/wrappers.php.php)）。到这一行为止，程序压根还没有碰过磁盘上那份真实的 `page.txt`。
+第一节的 `file_get_contents($file)` 从磁盘读回 `A<?php echo 3 - 1; ?>B`。这次 `file_get_contents()` 读取的是 `php://input`，返回请求体的 8 个字符。磁盘上的 `page.txt` 还没有被打开。[PHP 输入流](https://www.php.net/manual/en/wrappers.php.php)
 
 ---
 
 ## 0x06 自动补上的 .txt
 
-实际业务里常见另一类看似做了限制的写法：程序会自动在传入的参数末尾拼接 `.txt` 后缀。沿用前面的目录结构，把这段路径拼接逻辑单独抽出来运行：
+另一个入口会在传入的名字末尾加上 `.txt`。用前面的目录单独看这一步。
 
 ```php
 <?php
@@ -393,20 +379,22 @@ foreach (['page', 'page.txt'] as $page) {
 }
 ```
 
-拼接结果如下：
-
 ```text
 /demo/page.txt
 /demo/page.txt.txt
 ```
 
-传入 `page` 时，刚好拼出磁盘上现存的文件路径；反倒传入完整的 `page.txt` 时，末尾多了一截 `.txt`。由于前缀目录与后缀名都由服务端硬编码补齐，只盯着用户输入的参数值，往往看不清最终真正交给 PHP 的完整路径。
+传 `page` 时，程序拼出实际存在的路径。传完整的 `page.txt`，末尾会再多一个 `.txt`。要确认 PHP 打开了什么，看的是前缀和后缀补齐后的完整路径。
 
-更关键的是，即便每一次拼接产出的路径都严格以 `.txt` 结尾，第一节里那段减法代码照样会被 PHP 执行。归根结底，这个业务页面真正想让访问者选择的，本来就只是「展示哪一个预设页面」，而不是「读取磁盘上的任意路径」。
+![自动补后缀的原始实验页面。参数是 hello，页面显示了 hello.txt。](https://e5d9f02.webp.fi/studio/v1/6d8fd55c-cc49-4a63-90ea-bc998cb62d22.jpg)
+
+*自动补后缀的原始实验页面。参数是 hello，页面显示了 hello.txt。*
+
+即使路径始终以 `.txt` 结尾，第一节的算式仍会被 PHP 执行。这个页面只需要让访问者选一个预设页面，可以把文件路径交给服务器固定。
 
 ### 把页面名和文件名分开
 
-最直接的修复思路，是彻底切断用户输入与文件系统路径之间的拼接关系：入口仅接收一个逻辑上的页面名 `page`，对应的真实文件路径完全由服务端通过白名单映射表指定。下面用 `404` 标记未命中映射表的分支：
+入口只接收逻辑页面名 `page`。实际路径由服务端的白名单映射决定，`404` 表示没命中映射。
 
 ```php
 <?php
@@ -427,8 +415,6 @@ foreach (['page', 'page.txt', '', ['page']] as $page) {
 }
 ```
 
-执行输出：
-
 ```text
 A2B
 404
@@ -436,9 +422,9 @@ A2B
 404
 ```
 
-四组输入里，只有第一组 `'page'` 成功命中了模板。即便第二组传入的 `page.txt` 是磁盘上真实存在的文件，也同样被拦进了 `404` 分支——因为它根本不在 `$views` 的白名单键中。同时，前置的 `is_string($page)` 检查也顺手挡掉了数组等非字符串类型的异常传参。
+第一组 `'page'` 命中了模板。磁盘上虽有 `page.txt`，它没有列在 `$views` 的键里，所以走 `404`。`is_string($page)` 则先排除了数组等非字符串输入。
 
-最后再回看文章开头那份 `phpinfo.txt`。如果业务诉求本来就只是在页面上展示一段静态文本，其实连模板选择和 `require` 都可以省掉——直接用 `file_get_contents()` 读出原文，经 HTML 转义后输出即可：
+如果 `phpinfo.txt` 里的内容只需要按原文展示，可以用 `file_get_contents()` 读取，再做 HTML 转义。
 
 ```php
 <?php
@@ -448,10 +434,10 @@ if ($text !== false) {
 }
 ```
 
-发往浏览器的 HTML 源码如下：
+浏览器收到的 HTML 源码如下。
 
 ```text
 A&lt;?php echo 3 - 1; ?&gt;B
 ```
 
-浏览器渲染时会将 `&lt;` 与 `&gt;` 还原为尖括号。这一次，夹在 `A` 和 `B` 中间的，终于不再是悄悄执行后的结果 `2`，而是原原本本呈现在眼前的那句 `echo 3 - 1;`。
+浏览器把 `&lt;` 和 `&gt;` 显示为尖括号。`A` 和 `B` 之间出现了原文里的 `echo 3 - 1;`。
