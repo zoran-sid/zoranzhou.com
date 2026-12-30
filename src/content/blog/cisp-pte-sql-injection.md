@@ -6,7 +6,7 @@ author: Zoran
 maturity: growing
 draft: false
 publication: approved
-title: Web 安全基础（二）｜SQL 注入原理与回显分析
+title: SQL 注入原理与回显分析
 description: 同样是截断，一次发生在 XPath 报错里，另一次发生在用户表里。从引号、注释和表达式讲起，分析一次注入与二次注入、联合查询、报错注入、堆叠查询，以及布尔盲注和延时盲注。
 date: 2022-05-29
 tags:
