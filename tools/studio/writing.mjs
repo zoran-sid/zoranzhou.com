@@ -1,5 +1,6 @@
 import { catalogue, check, date, field, list, uid } from "./media.mjs";
-import { prepare } from "./content.mjs";
+import { article, cataloguePosts, loadContent, prepare } from "./content.mjs";
+import { repository } from "./github.mjs";
 
 export const origin = "https://admin.zoranzhou.com";
 const today = (ms = Date.now()) =>
@@ -37,6 +38,9 @@ export async function saveDraft(vault, draft, etag) {
     customMetadata: {
       title: (draft.title || draft.row?.name || "未命名草稿").slice(0, 100),
       kind: draft.kind || "",
+      ...(kinds.includes(draft.kind) && {
+        source: draft.path ? encodeURIComponent(draft.path) : "",
+      }),
     },
   });
   check(ok, "另一台设备已修改此稿。请重新读取并合并修改。");
@@ -155,6 +159,13 @@ export const tools = [
     ["url"],
   ),
   tool(
+    "open_revision",
+    "作者要求修改已发布的博客时，传原文网址（可由 search_archive 获取）。自动复用同一篇文章的私人修订稿，或从最新原文建立修订。用返回的 draft.id 和 etag 调用 save_draft。遇到冲突先核对已有修订。",
+    { url: str },
+    ["url"],
+    true,
+  ),
+  tool(
     "capture_idea",
     "作者要记下一句话、口述片段或链接时，原样存入私密灵感箱。",
     { text: str },
@@ -201,6 +212,111 @@ async function readDraft(vault, id) {
   check(kinds.includes(d.kind) && d.id === id, "仅供写作草稿使用。");
   return { draft: d, etag: file.etag, url: draftURL(id) };
 }
+// A concurrent first open must contend on the same conditional R2 write.
+async function revisionId(path, sha) {
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(path + "\n" + sha),
+  );
+  const bytes = new Uint8Array(hash, 0, 16);
+  bytes[6] = (bytes[6] & 15) | 128;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  return hex.replace(
+    /^(........)(....)(....)(....)(............)$/,
+    "$1-$2-$3-$4-$5",
+  );
+}
+
+async function existingRevisions(vault, path) {
+  const matches = [];
+  const source = encodeURIComponent(path);
+  for (const { key, customMetadata: meta } of await list(vault, "draft/")) {
+    if (meta?.kind && !kinds.includes(meta.kind)) continue;
+    // Earlier Studio drafts predate the source metadata.
+    if (meta?.source !== undefined && meta.source !== source) continue;
+    const file = await vault.get(key);
+    if (!file) continue;
+    const draft = await file.json();
+    if (
+      draft.path === path &&
+      kinds.includes(draft.kind) &&
+      key === "draft/" + draft.id &&
+      uid.test(draft.id)
+    )
+      matches.push({ draft, etag: file.etag, url: draftURL(draft.id) });
+  }
+  return matches;
+}
+
+export async function openRevision(env, url, getRepository = repository) {
+  let address, route;
+  try {
+    address = new URL(field(url, 2048, true));
+    route = decodeURIComponent(address.pathname).match(
+      /^\/(zh-CN|en)\/(blog|essays|research)\/([^/]+)\/?$/,
+    );
+  } catch {
+    throw Error("请提供有效的站内网址。");
+  }
+  check(
+    address.origin === "https://zoranzhou.com" &&
+      !address.username &&
+      !address.password,
+    "请提供博客正文的站内网址。",
+  );
+  check(route, "请提供含语言和文章名的站内网址。");
+  const [, lang, collection, slug] = route;
+  const git = await getRepository(env);
+  const matches = (await cataloguePosts(env, git)).filter(
+    (post) =>
+      post.path.startsWith("src/content/" + collection + "/") &&
+      post.lang === lang &&
+      post.slug === slug &&
+      post.editable &&
+      !post.empty &&
+      article.test(post.path),
+  );
+  check(
+    matches.length === 1,
+    "未找到唯一可编辑的已发布 Markdown 文章，请核对语言和网址。",
+  );
+  const { path, sha } = matches[0];
+  const post = await loadContent(git, { path, publicOnly: true });
+  check(
+    post.sha && post.sha === sha && post.lang === lang && post.slug === slug,
+    "原文已更新，请重新打开。",
+  );
+  const vault = env.PRIVATE;
+  const drafts = await existingRevisions(vault, path);
+  if (drafts.length > 1)
+    throw Error(
+      "该文章有多份修订，请选择要继续的草稿：" +
+        drafts.map((x) => x.url).join(" "),
+    );
+  if (drafts.length) {
+    const current = drafts[0];
+    check(
+      current.draft.sha === sha,
+      "原文已更新，请先核对并合并旧修订：" + current.url,
+    );
+    return { ...current, created: false };
+  }
+  const id = await revisionId(path, sha);
+  const draft = { ...post, id };
+  try {
+    const { etag } = await saveDraft(vault, draft);
+    return { draft, etag, url: draftURL(id), created: true };
+  } catch (error) {
+    // A second client may have created or edited the draft in the meantime.
+    const current = await readDraft(vault, id).catch(() => null);
+    if (current?.draft.path !== path || current.draft.sha !== sha) throw error;
+    return { ...current, created: false };
+  }
+}
+
 export async function call(env, name, a = {}) {
   const def = tools.find((x) => x.name === name);
   check(
@@ -224,6 +340,8 @@ export async function call(env, name, a = {}) {
   switch (name) {
     case "writing_brief":
       return brief(env, a);
+    case "open_revision":
+      return openRevision(env, a.url);
     case "search_archive": {
       const q = field(a.query ?? "", 120).toLowerCase();
       const rows = (await index(env)).entries.filter(

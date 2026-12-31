@@ -3,6 +3,7 @@ import { publicTicket } from "./ticket.mjs";
 import { parse, stringify } from "yaml";
 import { readFile, commit } from "./github.mjs";
 import { uid, field, date, check } from "./media.mjs";
+import { isPublicData, hasReadableBody } from "../../src/lib/content-policy.ts";
 import {
   parseMediaTable,
   serializeMediaTable,
@@ -65,6 +66,11 @@ export async function loadContent(git, d) {
     !data.draft && (!data.publication || data.publication === "approved"),
     "仅编辑已发布的普通文章。",
   );
+  if (d.publicOnly)
+    check(
+      isPublicData(data) && hasReadableBody({ body }) && data.format !== "note",
+      "仅支持已发布且有正文的 Markdown 文章。",
+    );
   return {
     kind:
       data.format === "note"
@@ -83,15 +89,7 @@ export async function loadContent(git, d) {
     date: String(data.date).slice(0, 10),
     description: data.description || "",
     tags: (data.tags || []).join("，"),
-    slug:
-      data.slug ||
-      path
-        .split("/")
-        .pop()
-        .slice(0, -3)
-        .toLowerCase()
-        .replaceAll(" ", "-")
-        .replaceAll(".", ""),
+    slug: data.slug || articleSlug(path),
   };
 }
 const imgPattern = /(?<![A-Za-z0-9.])\/asset\/([0-9a-f-]{36})\.jpg/g;
@@ -221,6 +219,8 @@ export function prepare(d, old) {
     data.date = originalDate.startsWith(d.date + "T" + d.clock)
       ? originalDate
       : d.date + "T" + d.clock + ":00+08:00";
+  } else if (old && originalDate.startsWith(d.date + "T")) {
+    data.date = originalDate;
   }
   data.tags = [
     ...new Set(
@@ -278,6 +278,18 @@ function checkMarkdown(body) {
   return text;
 }
 
+function articleSlug(path) {
+  return path
+    .split("/")
+    .slice(3)
+    .join("/")
+    .replace(/\.mdx?$/, "")
+    .split("/")
+    .map((x) => slugify(x))
+    .join("/")
+    .replace(/\/index$/, "");
+}
+
 // Reuse metadata only while both the file name and Git blob are unchanged.
 export async function cataloguePosts(env, git, files) {
   if (!files) {
@@ -300,17 +312,7 @@ export async function cataloguePosts(env, git, files) {
         if (sha && cache[path]?.sha === sha) return cache[path];
         const file = await readFile(git, path);
         const { data, body } = unpack(file.text);
-        const slug =
-          data.slug ||
-          path
-            .split("/")
-            .slice(3)
-            .join("/")
-            .replace(/\.mdx?$/, "")
-            .split("/")
-            .map((x) => slugify(x))
-            .join("/")
-            .replace(/\/index$/, "");
+        const slug = data.slug || articleSlug(path);
         updated = true;
         return {
           path,

@@ -212,10 +212,149 @@ test("no anonymous draft, image, or media reads and no cross-origin updates", as
   );
 });
 
-import { call, tools } from "./writing.mjs";
+import { call, tools, openRevision } from "./writing.mjs";
 import { source, archive } from "./sources.mjs";
 import { allowed } from "./ingest.mjs";
 import { allowedRedirect } from "./mcp.mjs";
+const blogURL = "https://zoranzhou.com/zh-CN/blog/my-post/";
+const blogPath = "src/content/blog/My Post.md";
+const originalPost =
+  "---\ntitle: 旧文\nlang: zh-CN\ndate: 2024-04-05T19:30:00+08:00\ntags: [技术]\ntranslationKey: pair\n---\n正文 ![](/image.jpg)\n<!-- keep -->";
+function articleRepo(files) {
+  return async () =>
+    async (path, method = "GET") => {
+      assert.equal(method, "GET");
+      if (path.startsWith("/git/trees/"))
+        return {
+          tree: Object.entries(files).map(([path, { sha }]) => ({
+            path,
+            sha,
+            type: "blob",
+          })),
+        };
+      const { sha, text } =
+        files[
+          decodeURIComponent(path.slice("/contents/".length).split("?")[0])
+        ];
+      return { sha, content: Buffer.from(text).toString("base64") };
+    };
+}
+test("MCP opens private revisions by exact public URL and keeps manual edits and translations separate", async () => {
+  const env = { PRIVATE: bucket() };
+  const files = {
+    [blogPath]: { sha: "old", text: originalPost },
+    "src/content/blog/My Post.en.md": {
+      sha: "en",
+      text: originalPost
+        .replace("zh-CN", "en")
+        .replace("title:", "slug: my-post\ntitle:"),
+    },
+  };
+  const repo = articleRepo(files);
+  const first = await openRevision(env, blogURL + "?from=home#section", repo);
+  assert.equal(first.created, true);
+  assert.equal(first.draft.path, blogPath);
+  assert.equal(first.draft.date, "2024-04-05");
+  assert.equal(first.draft.slug, "my-post");
+  assert.equal(first.draft.sha, "old");
+  assert.equal(first.draft.body, "正文 ![](/image.jpg)\n<!-- keep -->");
+  assert.equal(
+    tools.find((t) => t.name === "open_revision").annotations.readOnlyHint,
+    false,
+  );
+  const edit = await call(env, "save_draft", {
+    id: first.draft.id,
+    etag: first.etag,
+    title: "我改过的标题",
+    body: "已手改",
+  });
+  const second = await openRevision(env, blogURL.slice(0, -1), repo);
+  assert.equal(second.created, false);
+  assert.equal(second.draft.id, first.draft.id);
+  assert.equal(second.etag, edit.etag);
+  assert.equal(second.draft.body, "已手改");
+  const result = prepare(second.draft, originalPost);
+  assert.equal(result.path, blogPath);
+  assert.equal(data(result.text).translationKey, "pair");
+  assert.equal(data(result.text).date, "2024-04-05T19:30:00+08:00");
+  const en = await openRevision(env, blogURL.replace("zh-CN", "en"), repo);
+  assert.notEqual(en.draft.id, first.draft.id);
+  files[blogPath].sha = "new";
+  await assert.rejects(openRevision(env, blogURL, repo), /合并旧修订/);
+  assert.equal((await call(env, "list_drafts")).items.length, 2);
+});
+test("MCP reuses pre-existing Studio revisions and refuses ambiguous copies", async () => {
+  const env = { PRIVATE: bucket() };
+  const repo = articleRepo({ [blogPath]: { sha: "old", text: originalPost } });
+  const legacy = async (id) =>
+    env.PRIVATE.put(
+      "draft/" + id,
+      JSON.stringify({ ...draft, id, path: blogPath, sha: "old" }),
+      { customMetadata: { kind: "weekly" } },
+    );
+  const id = crypto.randomUUID();
+  await legacy(id);
+  assert.equal((await openRevision(env, blogURL, repo)).draft.id, id);
+  await legacy(crypto.randomUUID());
+  await assert.rejects(openRevision(env, blogURL, repo), /多份修订/);
+});
+test("MCP refuses external URLs, private content, empty articles and unsupported files", async () => {
+  const env = { PRIVATE: bucket() };
+  for (const url of [
+    "https://example.com/zh-CN/blog/my-post/",
+    "https://zoranzhou.com/en/map/my-post/",
+    "https://zoranzhou.com/zh-CN/blog/",
+  ]) {
+    await assert.rejects(call(env, "open_revision", { url }), /站内网址/);
+  }
+  await assert.rejects(
+    call(env, "open_revision", { url: blogURL, path: blogPath }),
+    /工具参数/,
+  );
+  for (const flag of [
+    "draft: true",
+    "published: false",
+    "format: essay",
+    "publication: draft",
+    "publication: approved\nformat: note",
+  ]) {
+    const repo = articleRepo({
+      [blogPath]: {
+        sha: "old",
+        text: originalPost.replace("title:", flag + "\ntitle:"),
+      },
+    });
+    await assert.rejects(openRevision(env, blogURL, repo), /已发布/);
+  }
+  for (const [path, text] of [
+    [blogPath, originalPost.split("正文")[0]],
+    [blogPath + "x", originalPost],
+  ]) {
+    await assert.rejects(
+      openRevision(env, blogURL, articleRepo({ [path]: { sha: "old", text } })),
+      /已发布/,
+    );
+  }
+  assert.equal((await call(env, "list_drafts")).items.length, 0);
+});
+test("concurrent MCP opens converge on one private revision", async () => {
+  const vault = bucket(),
+    put = vault.put;
+  const seen = new Set();
+  vault.put = async (key, value, opts) => {
+    assert.equal(opts.onlyIf.etagDoesNotMatch, "*");
+    if (seen.has(key)) return null;
+    seen.add(key);
+    return put(key, value, opts);
+  };
+  const repo = articleRepo({ [blogPath]: { sha: "old", text: originalPost } });
+  const [first, second] = await Promise.all(
+    [1, 2].map(() => openRevision({ PRIVATE: vault }, blogURL, repo)),
+  );
+  assert.equal(first.etag, second.etag);
+  assert.equal(first.draft.id, second.draft.id);
+  assert.equal(seen.size, 1);
+});
 test("MCP isolates ideas, rejects stale revisions and never accepts publishing arguments", async () => {
   const env = { PRIVATE: bucket() };
   const args = { title: "周记", body: "第一稿", kind: "weekly" };
