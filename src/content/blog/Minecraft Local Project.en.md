@@ -1,8 +1,8 @@
 ---
-author: "Zoran"
-title: "Minecraft Local Server Deployment Tutorial"
-date: "2025-12-23"
-description: "Virtualized Minecraft multiplayer control panel with NAT traversal"
+author: Zoran
+title: Minecraft Local Server Deployment Tutorial
+date: 2025-12-23
+description: Host a Minecraft Java Edition server locally with Ubuntu, Paper and MCSManager, using FRP and a public VPS for multiplayer access.
 tags:
   - Technology
 ShowToc: true
@@ -14,190 +14,175 @@ ShowShareButtons: true
 lang: en
 translationKey: minecraft-local-project
 slug: minecraft-local-project-en
+updated: 2026-12-31
 ---
 
-# The Traditional Approach
+Renting a powerful VPS to host Minecraft makes little sense when a capable computer is already available at home. On a connection without a public IPv4 address, a practical alternative is to run the game locally and use a small public VPS to relay incoming connections.
 
-The most common multiplayer setup online is to rent a VPS and use its public IP for port forwarding. This is the simplest method, but VPS performance is often tied to your budget. If you're on a tight budget, the hardware struggles to keep up with Minecraft's requirements.
+This setup is intended for a small Minecraft Java Edition server shared among friends. An Ubuntu virtual machine runs Paper and MCSManager, while the VPS provides a public entry point. The original deployment in December 2025 used NPS. This December 2026 revision replaces it with FRP. Screenshots document the original setup; the updated configuration follows current official documentation and has not been fully retested in the original environment.
 
-So, can we leverage local computing power and use NAT traversal to improve performance and make the multiplayer experience smoother?
+## 01 Network layout
 
-In this guide, I'll use **VMware Workstation** to set up a local **Minecraft** server.
+The connection path is straightforward:
 
-**Note: The following setup requires foundational networking knowledge!**
-
-
-
-# Installing Ubuntu
-
-Deploy Ubuntu system on VMware Workstation.
-
-![image-20251223184012710](https://e5d9f02.webp.fi/image-20251223184012710.png)
-
-For convenient NAT traversal later, choose bridged mode for the VM (this mode allows the virtual machine to directly connect to the network card, with the card connected to the router via wired network). The end result is that Ubuntu directly connects to the router. Then modify the IP address in Ubuntu's GUI to be on the same subnet as the router.
-
-![image-20251223184828438](https://e5d9f02.webp.fi/image-20251223184828438.png)
-
-Bridging principle:
-
-![image-20251223210655233](https://e5d9f02.webp.fi/image-20251223210655233.png)
-
-Then install the control panel suite in Terminal:
-
-```
-sudo su -c "wget -qO- https://script.mcsmanager.com/setup_cn.sh | bash"
-
-# Start the panel daemon process first.
-# This is the service process for process control and terminal management.
-systemctl start mcsm-daemon.service
-# Then start the panel web service.
-# This is the service that enables web access and user management.
-systemctl start mcsm-web.service
-
-# Restart panel commands
-systemctl restart mcsm-daemon.service
-systemctl restart mcsm-web.service
-
-# Stop panel commands
-systemctl stop mcsm-web.service
-systemctl stop mcsm-daemon.service
+```text
+Players → Public VPS (frps:25565/TCP)
+                  ↕ FRP tunnel
+           Home network (frpc)
+                  ↓
+           Ubuntu VM / Paper:25565
 ```
 
-Then access the control panel via `{IP}:23333` and do initial configuration.
+World generation, entity processing and saves all take place locally. The VPS handles public connectivity rather than running the game itself. This avoids paying for unnecessary cloud CPU and memory, but the VPS route, traffic allowance and home broadband upload speed still matter. A home connection with a usable public address may instead support direct port forwarding, without the additional VPS hop.
 
-![image-20251223190902081](https://e5d9f02.webp.fi/image-20251223190902081.png)
+## 02 Ubuntu virtual machine and networking
 
-Install the Java JDK 21 environment required by Minecraft:
+Create an Ubuntu Server 24.04 LTS virtual machine in VMware Workstation. For a small server, 4 vCPUs, 6–8 GB of RAM and SSD storage are reasonable starting points, subject to the host's available resources, player count and plugin load.
 
+![Ubuntu virtual machine in VMware, from the 2025 deployment](https://e5d9f02.webp.fi/image-20251223184012710.png)
+
+Bridged networking lets the VM obtain an address as a separate device on the LAN. Reserve its DHCP address on the router so that it stays predictable after a reboot. Bridging through a wired adapter makes troubleshooting easier, although FRP itself only requires outbound internet connectivity and does not depend on bridged mode.
+
+![Bridged network settings from the original deployment](https://e5d9f02.webp.fi/image-20251223184828438.png)
+
+![Diagram of bridged networking](https://e5d9f02.webp.fi/image-20251223210655233.png)
+
+Check the VM's addresses and default route:
+
+```bash
+ip -br addr
+ip route
 ```
+
+## 03 Java and MCSManager
+
+Choose Java according to the Paper version rather than assuming that JDK 21 works for every release. Paper's official recommendations at the time of this revision are:
+
+| Paper version | Recommended Java |
+| --- | --- |
+| 1.17–1.19 | 17 |
+| 1.20–1.21.11 | 21 |
+| 26.1 and newer | 25 |
+
+For example, a Paper 1.21 server can use JDK 21 on Ubuntu 24.04:
+
+```bash
+sudo apt update
 sudo apt install openjdk-21-jdk
 java -version
 ```
 
-![image-20251223192206195](https://e5d9f02.webp.fi/image-20251223192206195.png)
+For a release requiring Java 25, follow the [Paper documentation](https://docs.papermc.io/paper/getting-started/) and check which Java executable the game instance actually uses, not just the version reported in the shell.
 
+![Java version check from the original deployment](https://e5d9f02.webp.fi/image-20251223192206195.png)
 
+MCSManager provides process management, a web console and file management. Follow the [official Linux installation instructions](https://docs.mcsmanager.com/), using the official release package or reviewing the official installer before running it. For an installation using systemd, check both services:
 
-# NPS Server Configuration
-
-Open ports 80/443/8080/8024 on the VPS firewall for NAT traversal mapping.
-
-```
-sudo ./nps install
-The default configuration file of nps use 80，443，8080，8024 ports
-80 and 443 ports for host mode default ports
-8080 for web management access port
-8024 for net bridge port, to communicate between server and client
-
-Configure conf/nps.conf
-#web
-web_username=xxx           // Username
-web_password=xxx           // Password
-web_port = 8080         // Default 8080 port for login
-web_ip=0.0.0.0
+```bash
+sudo systemctl status mcsm-daemon.service mcsm-web.service
 ```
 
-NPS auto-start on boot:
+On a trusted LAN, open the VM's address on port 23333 and set up a strong, unique administrator password. The default web panel and daemon ports are 23333 and 24444 respectively. Neither should be exposed to the internet. Restrict daemon connectivity to necessary hosts and use a private management network for remote administration.
 
-```
-systemctl enable Nps
-```
+![MCSManager's web panel in the original version](https://e5d9f02.webp.fi/image-20251223190902081.png)
 
-![image-20251223201913781](https://e5d9f02.webp.fi/image-20251223201913781.png)
+## 04 Create the Minecraft instance
 
-Open firewall ports — here using Alibaba Cloud as an example:
+Create a Java game instance in MCSManager and download the required JAR from the [official Paper downloads page](https://papermc.io/downloads/paper). Choose compatible versions of the client, server and plugins. The original hard-coded download link for Paper 1.20.4 is no longer the default.
 
-![image-20251223201618757](https://e5d9f02.webp.fi/image-20251223201618757.png)
+![Creating an instance in MCSManager](https://e5d9f02.webp.fi/image-20251223203352299.png)
 
-Access the server control panel via {IP/domain}:8080:
+Upload the JAR to the instance's working directory. The example below assumes it has been renamed to `paper.jar`.
 
-![image-20251223202018281](https://e5d9f02.webp.fi/image-20251223202018281.png)
-
-Create client list:
-
-![image-20251223202632165](https://e5d9f02.webp.fi/image-20251223202632165.png)
-
-Create client tunnel to port 25565 (game default port is 25565, can be modified as needed):
-
-**Note**: Remember to allow port 25565 in firewall rules.
-
-![image-20251223202859258](https://e5d9f02.webp.fi/image-20251223202859258.png)
-
-Configure Server Port:
-
-```
-Server port: 25565
-Target:{127.0.0.1/intranet IP}:25565  // Map public port 25565 to private port 25565
+```bash
+java -Xms2G -Xmx4G -jar paper.jar --nogui
 ```
 
-![image-20251223203109753](https://e5d9f02.webp.fi/image-20251223203109753.png)
+The 4 GB figure is an example JVM heap limit, not the VM's total memory requirement. Leave room for Ubuntu, the panel and Java's other memory overhead.
 
-## VM Ubuntu NPS Client Service
+![Uploading a server JAR](https://e5d9f02.webp.fi/image-20251223203548710.png)
 
-Install NPS Client, run NAT traversal configuration according to NPS Server prompts:
+The first launch creates `eula.txt`. Read the [Minecraft EULA](https://www.minecraft.net/eula) and, if you agree, change `eula=false` to `eula=true` in that file before restarting the instance.
 
-```
-wget https://github.com/ehang-io/nps/releases/download/v0.26.10/linux_386_client.tar.gz
-./npc -server={server IP/domain}:8024 -vkey={secret key} -type=tcp
-```
+![EULA prompt on the first launch](https://e5d9f02.webp.fi/image-20251223203805442.png)
 
-![image-20251223210352889](https://e5d9f02.webp.fi/image-20251223210352889.png)
+For a private server shared with friends, retain these settings in `server.properties`:
 
-Run in Ubuntu Terminal, keep the virtual machine running in the background!
-
-![image-20251223210044136](https://e5d9f02.webp.fi/image-20251223210044136.png)
-
-
-
-# Minecraft Server Installation
-
-Access intranet IP:23333, enter the Minecraft server control panel. Create a new instance:
-
-```
-Startup command:
-java -jar xxx.jar   // Fill in according to the server file name
+```properties
+server-ip=
+server-port=25565
+online-mode=true
+white-list=true
+enable-rcon=false
 ```
 
-![image-20251223203352299](https://e5d9f02.webp.fi/image-20251223203352299.png)
+Add permitted players using `whitelist add PLAYER_NAME` in the console. Once the server reports Done, join it from a Minecraft client on the same LAN using the VM's address. There is no need for the VPS at this stage.
 
-Upload server files:
+## 05 Public access with FRP
 
-Here using Paper Server 1.20.4 as an example:
+The original setup used ehang-io/nps v0.26.10, whose release history is dated, and specified a 32-bit x86 client archive. FRP is the recommended replacement for new deployments in this guide. The underlying design remains the same: forward a public TCP connection to the local game server.
 
-**Download URL:**
+Download the matching frps and frpc release from [FRP's official releases](https://github.com/fatedier/frp/releases), selecting the appropriate architecture for each machine (check with `uname -m`). Run frps on the VPS and frpc on the Ubuntu VM.
 
+Example `frps.toml` on the VPS:
+
+```toml
+bindPort = 7000
+auth.method = "token"
+auth.token = "REPLACE_WITH_RANDOM_SECRET"
+transport.tls.force = true
+allowPorts = [{ single = 25565 }]
 ```
-https://fill-data.papermc.io/v1/objects/cabed3ae77cf55deba7c7d8722bc9cfd5e991201c211665f9265616d9fe5c77b/paper-1.20.4-499.jar
+
+Example `frpc.toml` on the Ubuntu VM:
+
+```toml
+serverAddr = "vps.example.com"
+serverPort = 7000
+auth.method = "token"
+auth.token = "REPLACE_WITH_RANDOM_SECRET"
+transport.tls.enable = true
+
+[[proxies]]
+name = "minecraft"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 25565
+remotePort = 25565
 ```
 
-Upload to the server file root directory and start the service:
+Replace the example domain and use the same long random token at both ends. Restrict access to the configuration files to the service account. If frpc runs on a different machine from Paper, set localIP to the game server's LAN address. TLS protects tunnel transport; use trusted certificates as described in the official documentation if strict server identity verification is required.
 
-![image-20251223203548710](https://e5d9f02.webp.fi/image-20251223203548710.png)
+For this setup, the VPS security group and host firewall need to permit TCP 7000 for the tunnel (restrict its source where practical) and TCP 25565 for the game. The old NPS ports 80, 443, 8080 and 8024 are unnecessary here, and the MCSManager administration ports should remain private. Keep any legitimate rules required for existing SSH administration.
 
-Accept the EULA as required:
+From the respective FRP extraction directories, start the two processes:
 
-**Just enable it in the server configuration file!**
-
-![image-20251223203805442](https://e5d9f02.webp.fi/image-20251223203805442.png)
-
-
-
-# Summary
-
-Finally, you can connect via the Minecraft multiplayer server!
-
-Although the overall process is relatively complex, it maximizes the solution to insufficient server configuration — you only need to adjust public bandwidth as needed. A typical 1M public bandwidth can support 2-3 players on a vanilla server.
-
-![image-20251223204230564](https://e5d9f02.webp.fi/image-20251223204230564.png)
-
-
-
-# Reference Links
-
-**The following links are the original download URLs needed:**
-
+```bash
+# VPS
+./frps -c ./frps.toml
+# Ubuntu VM
+./frpc -c ./frpc.toml
 ```
-https://github.com/ehang-io/nps
-https://docs.mcsmanager.com/zh_cn/
-https://papermc.io/downloads/paper
-```
+
+Once the proxy registers successfully, follow the official documentation to configure systemd startup instead of relying on an open terminal. The host computer must also stay powered on and avoid sleeping while the server is in use.
+
+## 06 External testing and ongoing maintenance
+
+From a network outside the home LAN, join the VPS's public address in Minecraft (include the port when using a non-default one). A DNS A record can point a dedicated hostname to the VPS. With Cloudflare DNS, ordinary Minecraft TCP connections require a DNS-only record rather than the standard HTTP proxy.
+
+If a player cannot connect, check in this order: whether Paper accepts LAN connections, whether the FRP proxy is online, whether the VPS firewall and cloud security group permit the public port, and whether DNS resolves to the correct VPS.
+
+The original deployment successfully connected through Minecraft's multiplayer screen:
+
+![Multiplayer connection in the original 2025 setup](https://e5d9f02.webp.fi/image-20251223204230564.png)
+
+Bandwidth cannot be translated into a fixed number of players. Chunk loading, players exploring in different directions, plugins and latency all affect the experience. The original estimate of two or three players on 1 Mbps is only a rough observation, not a capacity guarantee. When lag occurs, distinguish network latency from server-side TPS and MSPT before adjusting view distance, simulation distance or the network path. Back up worlds, configuration files and plugins with the server stopped; keep a rollback copy before upgrades.
+
+## References
+
+- [Paper: Getting started](https://docs.papermc.io/paper/getting-started/)
+- [MCSManager documentation](https://docs.mcsmanager.com/)
+- [FRP documentation: TCP/UDP forwarding](https://gofrp.org/en/docs/features/tcp-udp/)
+- [FRP releases](https://github.com/fatedier/frp/releases)
+- [Minecraft EULA](https://www.minecraft.net/eula)
+- [Original NPS project releases](https://github.com/ehang-io/nps/releases) (historical reference)
