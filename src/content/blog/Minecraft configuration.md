@@ -1,10 +1,14 @@
 ---
 author: Zoran
-title: Minecraft 服务器调参指南
+title: Minecraft 服务器选择与性能调参
 date: 2025-12-23
 description: 以 Paper 为例，按卡顿场景定位配置项，逐项调整并给出验收指标
 tags:
   - Technology
+  - Minecraft
+  - Server
+  - Paper
+  - Forge
 ShowToc: true
 TocOpen: true
 ShowWordCount: true
@@ -282,31 +286,3 @@ java -Xms10G -Xmx10G -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisable
 ## 结论
 
 调参顺序是固定的：先确定卡顿场景并建立基线，再按文件逐项调整，每次只改一项，重启后复测同一场景。区块的生成、加载、发送三项互相影响，要分开定位；实体与刷怪类的改动要同时验收玩法表现。JVM 参数排在插件、地图和配置之后，在现代 Java 上默认参数往往已经够用。没有达到保留条件的改动应回退。
-
-## 附录：来源与核实
-
-采用的来源：
-
-- Paper 官方文档：配置参考（`server.properties`、`spigot.yml`、`bukkit.yml`、`paper-global.yml`、`paper-world-defaults.yml`）、Getting started 的 Java 版本表、Aikar's flags、启动脚本生成器。
-- [YouHaveTrouble/minecraft-optimization](https://github.com/YouHaveTrouble/minecraft-optimization) 当前版本的建议起点。
-- spark 文档与 Chunky wiki。
-- brucethemoose 的参数基准仓库。
-- 阿里云开发者社区的 JVM 对比实测文章。
-- 辰隙互联关于启动参数与 GC 的方法论文章。
-
-未采用或已纠正的常见说法：
-
-- **`spigot.yml` 里默认开启的 `use-async-chunks`。** 当前配置参考中不存在该键。
-- **Java 版本对应表。** 部分文章写「1.16.5 用 Java 17、1.15 及以下用 Java 8、1.20.5+ 用 Java 21」，与 Paper 官方的对应表不一致，本文按官方表填写。
-- **`no-tick-view-distance`。** 当前 Paper 配置中已不存在，`server.properties` 的 `view-distance` 承担同类作用。
-- **`use-faster-eigencraft-redstone`。** 已改为 `paper-world-defaults.yml` 的 `misc.redstone-implementation`，取值为 `VANILLA`、`EIGENCRAFT`、`ALTERNATE_CURRENT`。
-- **实体激活、追踪、刷怪范围、物品合并和漏斗节拍的位置。** 它们在 `spigot.yml` 的 `world-settings.default` 下，不在 paper-world 配置中；部分指南的归类与官方配置参考不一致。
-- **spark 的命令名。** 文档列出的子命令是 `profiler`、`health`、`ping`、`tps`、`tickmonitor`、`gc`、`gcmonitor`、`heapsummary`、`heapdump` 和 `activity`，其中没有 `/spark monitoring` 和 `/spark heap`。卡顿监控用 `/spark tickmonitor`，阈值参数是 `--threshold` 和 `--threshold-tick`；内存相关命令是 `/spark heapsummary` 和 `/spark heapdump`。`--interval` 没有出现在命令文档列出的 profiler 参数里，文档列出的是 `--timeout`、`--thread`、`--alloc`，另有定位尖峰指南中的 `--only-ticks-over`。
-- **「生电服必须关闭红石优化」。** 官方文档只说明两种替代实现都会改变红石粉行为；优化指南的判断是可能与极技术性的红石有细微出入，但性能收益远大于这些小众问题。本文按指南写成「建议开启并验收」，不写成硬性禁止。
-- **把 `ticks-per.hopper-transfer` 调到 24、`hopper-amount` 调到 3 的模板。** 这会破坏漏斗时钟和物品分类，同一篇文章的生电服章节也要求这两项保持 8 和 1，前后矛盾。本文按指南的 8 填写。
-- **「TPS 每跌 1，24 小时留存率掉 12%」。** 找不到可核实的数据来源。
-- **「每 1000×1000 区块约 60 MB，10 GB 内存建议半径不超过 2500」。** Chunky 文档没有给出这类换算。
-- **`chunky threads` 命令。** Chunky 的命令列表中没有该命令。
-- **按玩家数换算内存的系数表。** 没有可核实来源，改用 Paper 官方的内存建议。
-- **「服务端 `MaxGCPauseMillis=37` 优于 Aikar 的 200」。** 37 是基准仓库的客户端配置，服务端建议值为 130，且该仓库明确说明整体收益有限。
-- **LagFixer 的具体配置路径。** 与插件当前文档的结构不一致，需以插件自身文档为准。
