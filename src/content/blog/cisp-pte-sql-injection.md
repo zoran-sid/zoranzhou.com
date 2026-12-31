@@ -16,6 +16,7 @@ tags:
   - MySQL
   - SQLi-Labs
 updated: 2026-12-30
+translationKey: blog-793a9c76a568
 ---
 
 两次碰到截断。一次在 XPath 报错里，另一次在用户表里。

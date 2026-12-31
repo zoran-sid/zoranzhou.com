@@ -16,6 +16,7 @@ tags:
   - HTTP
   - HPP
 updated: 2026-12-30
+translationKey: blog-78dbf955b6f9
 ---
 
 一份 HTTP 响应把 PHP 版本写了两遍。删掉 `X-Powered-By`，另一行仍然能读到完整的版本号。

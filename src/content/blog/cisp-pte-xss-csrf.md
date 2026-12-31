@@ -16,6 +16,7 @@ tags:
   - CSRF
   - 浏览器安全
 updated: 2026-12-30
+translationKey: blog-ccb3a985cd8d
 ---
 
 搜索页把同一个词写了两遍。打开源码，标题里的词在两个标签之间，搜索框里的词夹在一对双引号里。

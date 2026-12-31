@@ -16,6 +16,7 @@ tags:
   - 文件包含
   - 流包装器
 updated: 2026-12-30
+translationKey: blog-9df05ee911e9
 ---
 
 入口页先打印一句 `Pass value to page`，下面却出现了一张 PHP 配置表。被包含的文件叫 `phpinfo.txt`。
