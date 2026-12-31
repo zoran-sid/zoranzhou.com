@@ -54,9 +54,6 @@ const highlights: Record<
       summary:
         "从挑选 Hugo 主题、发布第一篇文章，到绑定自己的域名，记下我把博客搭起来的过程。",
     },
-    "agentshield-deep-analysis": {
-      title: "AgentShield 如何识别 AI 助手的异常行为",
-    },
     "2025-12-31": { title: "2025 年末回顾" },
     "philippines-record": { title: "在菲律宾学英语的三个月" },
     "the-little-prince": { title: "读《小王子》" },
@@ -66,9 +63,6 @@ const highlights: Record<
       title: "Building a blog with GitHub and Cloudflare",
       summary:
         "How I picked a Hugo theme, published my first post and connected my own domain.",
-    },
-    "agentshield-deep-analysis": {
-      title: "How AgentShield spots unusual AI behavior",
     },
     "minecraft-local-project": { title: "Hosting a Minecraft server at home" },
     "blog-05eb8c3e7156": {
