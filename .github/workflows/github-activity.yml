@@ -19,12 +19,12 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
-      - name: 更新年度公开贡献、获星和语言统计
+      - name: 更新近 18 个月的公开贡献、获星和语言统计
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/github-activity.mjs
           git add -- src/data/github-activity.json
           git diff --cached --quiet && exit 0
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "更新首页年度贡献、活跃趋势、获星和项目语言占比"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "更新首页近 18 个月的贡献、活跃趋势、获星和项目语言占比"
           git -c credential.helper='!gh auth git-credential' push origin HEAD:main

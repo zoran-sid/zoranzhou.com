@@ -3,7 +3,15 @@ import { writeFile } from "node:fs/promises";
 const day = 86400000;
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 const end = iso(Date.now() + 8 * 3600000);
-const start = end.slice(0, 4) + "-01-01";
+// Include today and exclude the date 18 months ago, clamped to month end.
+const today = new Date(end);
+const month = today.getUTCMonth() - 18;
+const year = today.getUTCFullYear();
+const cutoff = Math.min(
+  Date.UTC(year, month, today.getUTCDate()),
+  Date.UTC(year, month + 1, 0),
+);
+const start = iso(cutoff + day);
 const counts = Array((Date.parse(end) - Date.parse(start)) / day + 1).fill(0);
 const sizes = new Map();
 const stars = [];
